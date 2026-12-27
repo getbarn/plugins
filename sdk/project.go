@@ -8,14 +8,14 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
-	"github.com/lanewayhq/plugins/internal/detect"
-	"github.com/lanewayhq/plugins/internal/dotenv"
+	"github.com/getbarn/plugins/internal/detect"
+	"github.com/getbarn/plugins/internal/dotenv"
 )
 
 // EnvFile is what the Project's env file sets.
 type EnvFile struct{ f *dotenv.File }
 
-// EnvFile reads the Project's .env or, before there is one (Laneway creates
+// EnvFile reads the Project's .env or, before there is one (Barn creates
 // it from .env.example), its .env.example. With neither, it sets nothing.
 func (p Project) EnvFile() EnvFile {
 	for _, name := range []string{".env", ".env.example"} {
@@ -43,12 +43,12 @@ func (p Project) ComposerPackages() map[string]bool { return detect.ComposerPack
 
 // Services are the Services the Project's own config declares in its
 // [services] table, keyed by Engine, each with its version:
-// laneway.toml's, then laneway.local.toml's, which wins. They don't include
+// barn.toml's, then barn.local.toml's, which wins. They don't include
 // those a Recipe or Integration adds. A file that isn't valid config
-// declares none here: Laneway says what's wrong with it.
+// declares none here: Barn says what's wrong with it.
 func (p Project) Services() map[string]string {
 	services := map[string]string{}
-	for _, name := range []string{"laneway.toml", "laneway.local.toml"} {
+	for _, name := range []string{"barn.toml", "barn.local.toml"} {
 		data, err := p.ReadFile(name)
 		if err != nil {
 			continue
@@ -66,7 +66,7 @@ func (p Project) Services() map[string]string {
 
 // Rel is file relative to the Project, with forward slashes, and whether it
 // is inside the Project: file may be relative to the Project, or absolute on
-// the developer's machine, as Laneway writes paths into env files.
+// the developer's machine, as Barn writes paths into env files.
 func (p Project) Rel(file string) (string, bool) {
 	if file == "" {
 		return "", false

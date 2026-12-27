@@ -1,6 +1,6 @@
 package sdk
 
-// CallCommand runs one of a Plugin's commands, `lane <plugin> <command>
+// CallCommand runs one of a Plugin's commands, `barn <plugin> <command>
 // [args...]`, in the current Worktree.
 const CallCommand = "command"
 
@@ -13,8 +13,8 @@ const (
 	EffectWarning = "warning"
 )
 
-// Effect is something a Plugin's command, Generator (or hook) asks Laneway
-// to do, which Laneway does under its usual rules. Build one with Exec,
+// Effect is something a Plugin's command, Generator (or hook) asks Barn
+// to do, which Barn does under its usual rules. Build one with Exec,
 // Warning, Env, File or HTTP.
 type Effect struct {
 	// Kind is what the effect does, such as EffectExec.
@@ -29,7 +29,7 @@ type Effect struct {
 	Env map[string]string `json:"env,omitempty"`
 	// File is a file effect's block, merged into the Worktree's files.
 	File *FileBlock `json:"file,omitempty"`
-	// HTTP is an http effect's request, which Laneway sends.
+	// HTTP is an http effect's request, which Barn sends.
 	HTTP *HTTPRequest `json:"http,omitempty"`
 }
 
@@ -51,7 +51,7 @@ func Env(keys map[string]string) Effect {
 	return Effect{Kind: EffectEnv, Env: keys}
 }
 
-// CommandResult is what a command returns: the effects Laneway applies, in
+// CommandResult is what a command returns: the effects Barn applies, in
 // order.
 type CommandResult struct {
 	Effects []Effect `json:"effects"`
@@ -59,5 +59,5 @@ type CommandResult struct {
 
 // Command answers a CallCommand: it gets the Worktree the developer ran it
 // in, mounted read-only, and the arguments after the command's name, and
-// returns the effects Laneway applies, in order.
+// returns the effects Barn applies, in order.
 type Command func(p Project, args []string) ([]Effect, error)

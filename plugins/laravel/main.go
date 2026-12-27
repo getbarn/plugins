@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/lanewayhq/plugins/sdk"
+	"github.com/getbarn/plugins/sdk"
 )
 
 func main() {
@@ -21,14 +21,14 @@ func main() {
 }
 
 // webCommand serves the app with PHP's built-in server and 8 workers, which
-// spike #4 found matches PHP-FPM once Laneway serves public/ itself (see
+// spike #4 found matches PHP-FPM once Barn serves public/ itself (see
 // static_dir). Laravel ignores PHP_CLI_SERVER_WORKERS without --no-reload, so
-// artisan doesn't restart itself when .env changes: Laneway restarts the
+// artisan doesn't restart itself when .env changes: Barn restarts the
 // Worktree's Processes when it changes .env. --no-reload is also what lets
-// PHP_INI_SCAN_DIR reach the server, adding Laneway's PHP ini
+// PHP_INI_SCAN_DIR reach the server, adding Barn's PHP ini
 // ({php_ini_dir}: no OPcache revalidation delay, so an edited Blade view
 // shows on the next request, spike #2; and $_SERVER['HTTPS'] set, so the app
-// builds https:// URLs behind Laneway's proxy without trusting it).
+// builds https:// URLs behind Barn's proxy without trusting it).
 const webCommand = "PHP_INI_SCAN_DIR=$PHP_INI_SCAN_DIR:{php_ini_dir} PHP_CLI_SERVER_WORKERS=8 php artisan serve --host=127.0.0.1 --port={port} --no-reload"
 
 func recipe(p sdk.Project) (sdk.RecipeResult, error) {
@@ -107,7 +107,7 @@ func services(l *sdk.Layer, env laravelEnv) {
 // RustFS when the Project declares RustFS: it's opt-in, so a Project that
 // doesn't keeps its AWS_ settings, such as real AWS ones. It leaves
 // FILESYSTEM_DISK alone, so whether the app uses the s3 disk stays the
-// Project's choice, and Buckets the Project declares in laneway.toml, which
+// Project's choice, and Buckets the Project declares in barn.toml, which
 // it wires into its own env. It returns a warning when composer.json lacks
 // the package the s3 disk needs.
 func objectStorage(l *sdk.Layer, p sdk.Project) []string {
@@ -132,7 +132,7 @@ func objectStorage(l *sdk.Layer, p sdk.Project) []string {
 // s3Package is the Flysystem adapter Laravel's s3 disk needs.
 const s3Package = "league/flysystem-aws-s3-v3"
 
-// connections maps the Laravel DB_CONNECTION values Laneway has a database
+// connections maps the Laravel DB_CONNECTION values Barn has a database
 // engine for to that engine, and whether it is a file in each Worktree
 // (SQLite) rather than a database in a Service.
 var connections = map[string]struct {
@@ -147,16 +147,16 @@ var connections = map[string]struct {
 
 // database gives the Project the database its DB_CONNECTION names: a
 // database in a database Service (Postgres, MySQL, MariaDB), or a SQLite
-// file per Worktree. It returns a warning for a connection Laneway has no
+// file per Worktree. It returns a warning for a connection Barn has no
 // database for.
 func database(l *sdk.Layer, p sdk.Project, env laravelEnv) []string {
 	connection := env.setting("DB_CONNECTION", "sqlite")
 	c, ok := connections[connection]
 	if !ok {
 		known := slices.Sorted(maps.Keys(connections))
-		return []string{fmt.Sprintf("DB_CONNECTION is %q, which Laneway has no database for "+
+		return []string{fmt.Sprintf("DB_CONNECTION is %q, which Barn has no database for "+
 			"(it knows %s and %s), so the Project's DB_ settings are left alone; "+
-			"set [database] in laneway.toml to use one of Laneway's", connection,
+			"set [database] in barn.toml to use one of Barn's", connection,
 			strings.Join(known[:len(known)-1], ", "), known[len(known)-1])}
 	}
 	l.Env["DB_CONNECTION"] = connection

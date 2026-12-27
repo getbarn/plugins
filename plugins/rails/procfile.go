@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/lanewayhq/plugins/sdk"
+	"github.com/getbarn/plugins/sdk"
 )
 
 // procfileDev is the Procfile bin/dev runs a Rails app's development

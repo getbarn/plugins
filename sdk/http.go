@@ -1,7 +1,7 @@
 package sdk
 
-// EffectHTTP is the kind of an http effect: a request Laneway sends for the
-// Plugin, since its module has no sockets. Laneway sends it only to hosts
+// EffectHTTP is the kind of an http effect: a request Barn sends for the
+// Plugin, since its module has no sockets. Barn sends it only to hosts
 // the manifest lists under capabilities.http.
 const EffectHTTP = "http"
 

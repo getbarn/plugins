@@ -1,6 +1,6 @@
 name: Catalog
 
-# Signs the Catalog and publishes it as the latest release, where Laneway
+# Signs the Catalog and publishes it as the latest release, where Barn
 # fetches it: releases/latest/download/catalog.json (+ .sig).
 #
 # The Release workflow calls this after each Plugin release, so pushing a
@@ -10,7 +10,7 @@ name: Catalog
 # The private key is a secret of the `catalog-signing` Environment, which
 # only main and <plugin>/v<version> tags may use, and which waits for the
 # maintainer's approval on every run: that approval is the one step between
-# a tag and every Laneway machine, so no run signs without it. Once
+# a tag and every Barn machine, so no run signs without it. Once
 # approved, the job rebuilds the Catalog from every Plugin release on
 # GitHub, so it lists every release published by then, whichever run is
 # approved; a run that finds the published Catalog already up to date
@@ -103,7 +103,7 @@ jobs:
             if [ -n "$REASON" ]; then
               printf 'Adds %s.\n\n' "$REASON"
             fi
-            printf 'The signed Catalog of first-party Plugins, built from every Plugin release, signed from %s (%s). Laneway fetches it from releases/latest/download/catalog.json.\n\n' "$GITHUB_REF_NAME" "$GITHUB_SHA"
+            printf 'The signed Catalog of first-party Plugins, built from every Plugin release, signed from %s (%s). Barn fetches it from releases/latest/download/catalog.json.\n\n' "$GITHUB_REF_NAME" "$GITHUB_SHA"
             printf 'It lists:\n\n'
             jq -r '.plugins[] | "- \(.name): \([.releases[].version] | join(", "))"' catalog/catalog.json
           } > "$RUNNER_TEMP/notes.md"

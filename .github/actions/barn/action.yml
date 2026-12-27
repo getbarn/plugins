@@ -1,0 +1,50 @@
+name: Build barn
+description: >
+  Checks out getbarn/barn at a ref, sets up Go, and builds the barn
+  binary. The repository is public, so the workflow's own token is enough,
+  including on pull requests from forks; a deploy key or token is only
+  needed if it ever goes private again.
+inputs:
+  ssh-key:
+    description: A read-only deploy key of getbarn/barn (the BARN_DEPLOY_KEY secret). Optional; used when set.
+    required: false
+    default: ''
+  token:
+    description: A token that can read getbarn/barn (the BARN_REPO_TOKEN secret). Optional; used when no deploy key is set, else the workflow's own token.
+    required: false
+    default: ''
+  ref:
+    description: The getbarn/barn branch, tag or commit to build.
+    required: true
+outputs:
+  barn:
+    description: The barn binary.
+    value: ${{ steps.build.outputs.barn }}
+  src:
+    description: Barn's source.
+    value: ${{ github.workspace }}/.barn
+runs:
+  using: composite
+  steps:
+    - name: Check out getbarn/barn at ${{ inputs.ref }}
+      uses: actions/checkout@v4
+      with:
+        repository: getbarn/barn
+        ref: ${{ inputs.ref }}
+        ssh-key: ${{ inputs.ssh-key }}
+        token: ${{ inputs.token || github.token }}
+        path: .barn
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: |
+          go.sum
+          .barn/go.sum
+    - name: Build barn
+      id: build
+      shell: bash
+      run: |
+        cd .barn
+        go build -o "$RUNNER_TEMP/barn" ./cmd/barn
+        echo "barn=$RUNNER_TEMP/barn" >> "$GITHUB_OUTPUT"
+        echo "Built barn from getbarn/barn $(git rev-parse HEAD) (${{ inputs.ref }})" >> "$GITHUB_STEP_SUMMARY"

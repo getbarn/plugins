@@ -2,10 +2,10 @@
 // for a Project whose package.json depends on vite, or on
 // laravel-vite-plugin, whatever its Recipe. It adds the vite Process: an HTTP
 // Process, served at vite.<domain>, running the Project's Vite dev server
-// with live reload through Laneway's proxy.
+// with live reload through Barn's proxy.
 package main
 
-import "github.com/lanewayhq/plugins/sdk"
+import "github.com/getbarn/plugins/sdk"
 
 func main() {
 	sdk.Run(sdk.Plugin{Integrations: map[string]sdk.Integration{"vite": integration}})
@@ -21,14 +21,14 @@ func integration(p sdk.Project) (sdk.IntegrationResult, error) {
 	}}}, nil
 }
 
-// viteCommand runs the Project's Vite dev server behind Laneway (spike #2):
+// viteCommand runs the Project's Vite dev server behind Barn (spike #2):
 //
-//   - --config {vite_config} is a config Laneway writes around the Project's
+//   - --config {vite_config} is a config Barn writes around the Project's
 //     own vite.config.*, so HMR goes through vite.<domain> over wss and
 //     laravel-vite-plugin writes https://vite.<domain> to public/hot. No
 //     committed file changes.
 //   - The vite binary directly, not `npm run dev`, which may run more.
-//   - --host/--port/--strictPort: listen where Laneway proxies to.
+//   - --host/--port/--strictPort: listen where Barn proxies to.
 const viteCommand = "node_modules/.bin/vite --config {vite_config} --host 127.0.0.1 --port {port} --strictPort"
 
 // laravelViteCommand is viteCommand for a Project using laravel-vite-plugin:

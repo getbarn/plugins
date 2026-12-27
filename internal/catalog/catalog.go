@@ -1,18 +1,18 @@
 // Package catalog is the Catalog (spec #48, ADR-0007): the signed list of
-// first-party Plugins that Laneway may fetch on its own when a Project needs
+// first-party Plugins that Barn may fetch on its own when a Project needs
 // one. It lists each Plugin's releases, with each release's SHA-256 and what
-// it adds: its Recipes' and Integrations' detection rules, so Laneway can
+// it adds: its Recipes' and Integrations' detection rules, so Barn can
 // match a Project against Plugins it hasn't fetched, and its Engines' names,
 // so it can find the Engines a Project's config names.
 //
 // The Catalog is a JSON document served beside a detached Ed25519 signature
-// (SignatureSuffix). Laneway refuses a Catalog whose signature isn't made with
+// (SignatureSuffix). Barn refuses a Catalog whose signature isn't made with
 // the key built into it (DefaultKey), and a release whose SHA-256 isn't the
 // one the Catalog lists, so taking over where the Catalog or a release is
 // downloaded from isn't enough to get code onto a developer's machine.
 //
-// This file is a copy of Laneway's internal/catalog/catalog.go, so that what
-// this repository builds, signs and verifies is exactly what Laneway reads:
+// This file is a copy of Barn's internal/catalog/catalog.go, so that what
+// this repository builds, signs and verifies is exactly what Barn reads:
 // keep the two the same. release.go adds what publishing needs.
 package catalog
 
@@ -29,17 +29,17 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/lanewayhq/plugins/internal/detect"
+	"github.com/getbarn/plugins/internal/detect"
 )
 
-// Format is the version of the Catalog's format this Laneway reads.
+// Format is the version of the Catalog's format this Barn reads.
 const Format = 1
 
 // SignatureSuffix is added to the Catalog's URL to get its signature's: the
 // Ed25519 signature of the Catalog's exact bytes, base64-encoded.
 const SignatureSuffix = ".sig"
 
-// Catalog is the Catalog, as Laneway reads it once its signature is checked.
+// Catalog is the Catalog, as Barn reads it once its signature is checked.
 type Catalog struct {
 	// Format is the format's version; only Format is read.
 	Format int `json:"format"`
@@ -60,7 +60,7 @@ type Release struct {
 	// the release's manifest must say the same.
 	Version string `json:"version"`
 	// APIVersion is the Plugin API version the release targets; only one
-	// that this Laneway speaks may be fetched.
+	// that this Barn speaks may be fetched.
 	APIVersion int `json:"api_version"`
 	// URL is where its archive is: a gzipped tar of the Plugin's
 	// directory, its manifest at the top. A relative URL is relative to the
@@ -84,7 +84,7 @@ type Detector struct {
 }
 
 // ErrRefused is wrapped by every error refusing a Catalog or a release
-// because it isn't what Laneway's key or the Catalog vouches for, as opposed
+// because it isn't what Barn's key or the Catalog vouches for, as opposed
 // to one that couldn't be fetched.
 var ErrRefused = errors.New("refused")
 
@@ -106,7 +106,7 @@ func Verify(data, sig []byte, key ed25519.PublicKey) (*Catalog, error) {
 		return nil, refusedf("its signature isn't a base64-encoded Ed25519 signature")
 	}
 	if len(key) != ed25519.PublicKeySize || !ed25519.Verify(key, data, raw) {
-		return nil, refusedf("it isn't signed with Laneway's Catalog key")
+		return nil, refusedf("it isn't signed with Barn's Catalog key")
 	}
 	var c Catalog
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -114,7 +114,7 @@ func Verify(data, sig []byte, key ed25519.PublicKey) (*Catalog, error) {
 		return nil, fmt.Errorf("it isn't a valid Catalog: %w", err)
 	}
 	if c.Format != Format {
-		return nil, fmt.Errorf("it is in Catalog format %d, but this Laneway reads only format %d; update Laneway", c.Format, Format)
+		return nil, fmt.Errorf("it is in Catalog format %d, but this Barn reads only format %d; update Barn", c.Format, Format)
 	}
 	if err := c.validate(); err != nil {
 		return nil, fmt.Errorf("it isn't a valid Catalog: %w", err)
@@ -173,7 +173,7 @@ func (c *Catalog) validate() error {
 }
 
 // Latest returns, for each Plugin listed, its latest release that targets
-// apiVersion, the Plugin API version this Laneway speaks, by Plugin name.
+// apiVersion, the Plugin API version this Barn speaks, by Plugin name.
 // A Plugin with no such release is left out.
 func (c *Catalog) Latest(apiVersion int) map[string]Release {
 	latest := map[string]Release{}

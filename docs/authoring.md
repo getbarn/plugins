@@ -1,8 +1,8 @@
-# Writing a Laneway Plugin
+# Writing a Barn Plugin
 
-A Plugin teaches Laneway about something it doesn't know: a stack (a **Recipe**), a tool used alongside any stack (an **Integration**), backing infrastructure (an **Engine**), a tool's committed config (a **Generator**), reactions to the dev environment's lifecycle (**hooks**), commands (`lane <plugin> <cmd>`) and links on the Dashboard.
+A Plugin teaches Barn about something it doesn't know: a stack (a **Recipe**), a tool used alongside any stack (an **Integration**), backing infrastructure (an **Engine**), a tool's committed config (a **Generator**), reactions to the dev environment's lifecycle (**hooks**), commands (`barn <plugin> <cmd>`) and links on the Dashboard.
 
-A Plugin is a directory with a manifest, `plugin.json`, and, unless it only adds Engines, a WASM module. Laneway runs the module in a sandbox: it sends one JSON request on stdin, with the Project's directory mounted read-only, and reads one JSON response from stdout. The module never acts on its own. It returns a config layer or **effects** (env keys, commands to run, file blocks to merge, HTTP requests, warnings), and Laneway applies them under its usual rules: it only writes what it owns, merges rather than overwrites, and is safe to re-run. See [ADR-0007](https://github.com/lanewayhq/laneway/blob/main/docs/adr/0007-plugins-are-wasm-effects-from-a-signed-catalog.md) for why.
+A Plugin is a directory with a manifest, `plugin.json`, and, unless it only adds Engines, a WASM module. Barn runs the module in a sandbox: it sends one JSON request on stdin, with the Project's directory mounted read-only, and reads one JSON response from stdout. The module never acts on its own. It returns a config layer or **effects** (env keys, commands to run, file blocks to merge, HTTP requests, warnings), and Barn applies them under its usual rules: it only writes what it owns, merges rather than overwrites, and is safe to re-run. See [ADR-0007](https://github.com/getbarn/barn/blob/main/docs/adr/0007-plugins-are-wasm-effects-from-a-signed-catalog.md) for why.
 
 The first-party Plugins in [`plugins/`](../plugins) are worked examples. Each is written the way this guide describes.
 
@@ -15,7 +15,7 @@ procfile/
   plugin.json
   main.go
   testdata/web-and-worker/project/Procfile
-  testdata/web-and-worker/golden.json      (written by `lane plugin test --update`)
+  testdata/web-and-worker/golden.json      (written by `barn plugin test --update`)
 ```
 
 ```json
@@ -33,7 +33,7 @@ package main
 import (
 	"strings"
 
-	"github.com/lanewayhq/plugins/sdk"
+	"github.com/getbarn/plugins/sdk"
 )
 
 func main() {
@@ -57,37 +57,37 @@ func recipe(p sdk.Project) (sdk.RecipeResult, error) {
 }
 ```
 
-Build the module, run its tests, and add it to your Laneway:
+Build the module, run its tests, and add it to your Barn:
 
 ```sh
 GOOS=wasip1 GOARCH=wasm go build -o plugin.wasm .
-lane plugin test --update    # write the golden files; review them
-lane plugin test             # from now on, compare against them
-lane plugin add .            # shows what the Plugin may do, then asks
+barn plugin test --update    # write the golden files; review them
+barn plugin test             # from now on, compare against them
+barn plugin add .            # shows what the Plugin may do, then asks
 ```
 
 Any language that compiles to a WASI command (`wasip1`) works: Go, TinyGo, Rust, or JavaScript through a WASI runtime. The SDK only saves you the JSON plumbing; the protocol is described under [The protocol](#the-protocol).
 
 ## The manifest
 
-`plugin.json` sits at the top of the Plugin's directory. Laneway refuses a manifest with keys it doesn't know, so a typo is an error rather than ignored.
+`plugin.json` sits at the top of the Plugin's directory. Barn refuses a manifest with keys it doesn't know, so a typo is an error rather than ignored.
 
 | Key | What it is |
 | --- | --- |
-| `name` | The Plugin's name: lowercase letters, digits and `-`, starting with a letter. It names its directory, its `lane <name> <cmd>` commands and `lane generate <name>`. |
+| `name` | The Plugin's name: lowercase letters, digits and `-`, starting with a letter. It names its directory, its `barn <name> <cmd>` commands and `barn generate <name>`. |
 | `version` | The Plugin's own version, such as `"1.2.0"`. Releases are tagged with it (see [releasing](releasing.md)). |
-| `api_version` | The Plugin API version it targets. Until Laneway 1.0 only the current version, `1`, is accepted, and Laneway says so clearly when it isn't. |
+| `api_version` | The Plugin API version it targets. Until Barn 1.0 only the current version, `1`, is accepted, and Barn says so clearly when it isn't. |
 | `module` | Its WASM module, relative to its directory. Defaults to `plugin.wasm`. Only a Plugin with calls to answer needs one. |
 | `recipes` | Recipes it adds: `{"name", "detect"}` each. |
 | `integrations` | Integrations it adds: `{"name", "detect"}` each. |
 | `engines` | Engine manifests (TOML files) it adds, relative to its directory. |
-| `generators` | Generators it adds: `{"name"}` each, run in order by `lane generate <plugin>`. |
-| `commands` | Commands it adds: `{"name", "summary"}` each, run as `lane <plugin> <name> [args...]`. |
+| `generators` | Generators it adds: `{"name"}` each, run in order by `barn generate <plugin>`. |
+| `commands` | Commands it adds: `{"name", "summary"}` each, run as `barn <plugin> <name> [args...]`. |
 | `hooks` | The lifecycle events it hooks, such as `["ready"]`. |
 | `dashboard` | Links, badges and actions it shows on the Dashboard. |
 | `capabilities` | What it may do beyond returning config: `effects`, the effect kinds it may return, and `http`, the hosts its http effects may reach. |
 
-A Plugin must add something. Laneway shows the developer everything the manifest declares, including its capabilities, before it's added, and refuses any effect whose kind the manifest doesn't declare.
+A Plugin must add something. Barn shows the developer everything the manifest declares, including its capabilities, before it's added, and refuses any effect whose kind the manifest doesn't declare.
 
 ```json
 {
@@ -101,7 +101,7 @@ A Plugin must add something. Laneway shows the developer everything the manifest
 
 ## Detection rules
 
-A Recipe or Integration says which Projects it recognises with a detection rule: data, not code, so that Laneway can match a Project against a Catalog Plugin before downloading it. A rule has exactly one key:
+A Recipe or Integration says which Projects it recognises with a detection rule: data, not code, so that Barn can match a Project against a Catalog Plugin before downloading it. A rule has exactly one key:
 
 | Rule | Matches when |
 | --- | --- |
@@ -118,19 +118,19 @@ The rails Recipe, for example, needs a Rails app's `config/application.rb` and t
 {"all": [{"file": "config/application.rb"}, {"any": [{"gem": "rails"}, {"gem": "railties"}]}]}
 ```
 
-`lane info` shows each Project's Recipe and Integrations and the rule that matched, such as `artisan exists`. `lane plugin test` records the same in each golden file.
+`barn info` shows each Project's Recipe and Integrations and the rule that matched, such as `artisan exists`. `barn plugin test` records the same in each golden file.
 
 ## Recipes and Integrations
 
-A Project has at most one Recipe, its stack, and any number of Integrations, tools it uses alongside it. Both return a **config layer**, keyed like `laneway.toml` (`sdk.Layer`): Processes, `env`, `linked_env`, `services`, `[worktree]` and `[database]`. Laneway applies the Recipe's layer, then each Integration's in a stable order, then the Project's `laneway.toml` and `laneway.local.toml`, so the Project's own config always wins.
+A Project has at most one Recipe, its stack, and any number of Integrations, tools it uses alongside it. Both return a **config layer**, keyed like `barn.toml` (`sdk.Layer`): Processes, `env`, `linked_env`, `services`, `[worktree]` and `[database]`. Barn applies the Recipe's layer, then each Integration's in a stable order, then the Project's `barn.toml` and `barn.local.toml`, so the Project's own config always wins.
 
 - Only a Recipe may choose the Primary Process (`primary: true`), the one served at the Worktree's Domain.
 - Two Integrations that set the same key to different values are an error naming both Plugins, until the Project's config settles it.
-- Values may use Laneway's placeholders, such as `{port}`, `{url}`, `{db}` or a Service's `{redis_host}`, which Laneway fills in per Worktree.
+- Values may use Barn's placeholders, such as `{port}`, `{url}`, `{db}` or a Service's `{redis_host}`, which Barn fills in per Worktree.
 - A Recipe also says whether the Project's tests use a Test Database (`TestDatabase`, with `TestDatabaseWarnings` naming files that bypass it) and which env file its tests read (`TestEnv`).
 - Warnings (`Warnings`) tell the developer about problems that don't stop the Project running. Name the file at fault.
 
-Read the Project with `sdk.Project`: `ReadFile` and `Exists` for its files, `EnvFile()` for its `.env` (or `.env.example` before there is one), `Gems()`, `Packages()` and `ComposerPackages()` for its dependencies, and `Services()` for the Services its own `laneway.toml` and `laneway.local.toml` declare, such as to wire a Service the Project opts into (the Laravel Recipe sets the `AWS_*` keys only when the Project declares `rustfs`). The directory is read-only. A Worktree other than the main one also sees the main Worktree, read-only, at `MainDir`, for files it copies from there.
+Read the Project with `sdk.Project`: `ReadFile` and `Exists` for its files, `EnvFile()` for its `.env` (or `.env.example` before there is one), `Gems()`, `Packages()` and `ComposerPackages()` for its dependencies, and `Services()` for the Services its own `barn.toml` and `barn.local.toml` declare, such as to wire a Service the Project opts into (the Laravel Recipe sets the `AWS_*` keys only when the Project declares `rustfs`). The directory is read-only. A Worktree other than the main one also sees the main Worktree, read-only, at `MainDir`, for files it copies from there.
 
 ## Engines
 
@@ -175,11 +175,11 @@ image = "docker.io/rustfs/rustfs:1.0.4"     # or "docker.io/rustfs/rustfs@sha256
 
 - Each `image` is fully qualified, with a tag or a `sha256` digest. `image` and `[versions]` can't both be set, and `image` is the only key in a version's table.
 - `default_version` must be one of the versions. A Project can only declare a version the Engine maps: any other is a config error naming the Engine and its versions.
-- A Service, its named volume and its port belong to its version, never its image. So releasing your Plugin with a version mapped to a new image, such as `1.0.5`, moves every Service at that version to it on `lane plugin update`: its container is stopped and created again from the new image, with the data in its volume and at the same port. Only map a version to images that can read each other's data, as patch releases normally can; give a release that can't a new version instead.
+- A Service, its named volume and its port belong to its version, never its image. So releasing your Plugin with a version mapped to a new image, such as `1.0.5`, moves every Service at that version to it on `barn plugin update`: its container is stopped and created again from the new image, with the data in its volume and at the same port. Only map a version to images that can read each other's data, as patch releases normally can; give a release that can't a new version instead.
 
 ### Service Domains
 
-An Engine that serves browsers, such as Mailpit's inbox, declares **Service Domains**: Domains under the Dashboard's at which Laneway serves one of its container ports over HTTPS. Each is a `label` and the container `port` it forwards to, which must be `port` or `web_port` (a second port the container publishes, such as a web UI's). Mailpit's inbox is at `https://mail.laneway.localhost`:
+An Engine that serves browsers, such as Mailpit's inbox, declares **Service Domains**: Domains under the Dashboard's at which Barn serves one of its container ports over HTTPS. Each is a `label` and the container `port` it forwards to, which must be `port` or `web_port` (a second port the container publishes, such as a web UI's). Mailpit's inbox is at `https://mail.barn.localhost`:
 
 ```toml
 port = 1025               # SMTP
@@ -194,7 +194,7 @@ A Service Domain serves the Service of the Engine's default version if a Project
 
 - A label is one lowercase Domain label (letters, digits and `-`), unique across the Engines a developer has: two Plugins declaring the same one can't both be added.
 - No Project or Worktree can be served at a Service Domain: they are under the Dashboard's Domain.
-- `{<engine>_endpoint}` is the URL of the **first** `[[domains]]` entry, in the order the manifest declares them, such as `https://mail.laneway.localhost` (no trailing slash). No key says which Domain it is: the order does. So an Engine with more than one declares first the Domain apps talk to, as RustFS declares `s3` (its S3 API) before `rustfs` (its console). Env templates may use it like `{redis_host}`.
+- `{<engine>_endpoint}` is the URL of the **first** `[[domains]]` entry, in the order the manifest declares them, such as `https://mail.barn.localhost` (no trailing slash). No key says which Domain it is: the order does. So an Engine with more than one declares first the Domain apps talk to, as RustFS declares `s3` (its S3 API) before `rustfs` (its console). Env templates may use it like `{redis_host}`.
 
 ### Buckets
 
@@ -213,7 +213,7 @@ size = ["sh", "-c", '''…''', "sh", "{bucket}"]
 
 [`plugins/rustfs/rustfs.toml`](../plugins/rustfs/rustfs.toml) is a complete one.
 
-The commands follow the `[database]` contract: each runs in the container without a shell, and fails by exiting non-zero and saying why on stderr. `{bucket}`, `{from}` and `{to}` are Bucket names Laneway made: lowercase letters, digits and `-`, 3 to 63 characters, safe in a URL or a shell script as they are. Pass them as arguments after the script, as above, rather than writing them into the script. Credentials are best read from the container's environment, so they never appear in a command's arguments.
+The commands follow the `[database]` contract: each runs in the container without a shell, and fails by exiting non-zero and saying why on stderr. `{bucket}`, `{from}` and `{to}` are Bucket names Barn made: lowercase letters, digits and `-`, 3 to 63 characters, safe in a URL or a shell script as they are. Pass them as arguments after the script, as above, rather than writing them into the script. Credentials are best read from the container's environment, so they never appear in a command's arguments.
 
 | Command | Must |
 | --- | --- |
@@ -231,7 +231,7 @@ A Bucket is named after its Project and Worktree: `shop` for the main Worktree a
 
 #### Buckets a Project declares
 
-A Project may declare more Buckets than its private one, such as a public one for a production disk anyone can read from, in a `[buckets]` table in `laneway.toml` or `laneway.local.toml`:
+A Project may declare more Buckets than its private one, such as a public one for a production disk anyone can read from, in a `[buckets]` table in `barn.toml` or `barn.local.toml`:
 
 ```toml
 [buckets.public]
@@ -243,7 +243,7 @@ public = true             # anyone may read its objects; false (the default) for
 PUBLIC_BUCKET = "{rustfs_bucket_public}"
 ```
 
-Each Worktree then gets each declared Bucket in each object storage Service its Project uses, made, copied and configured like the private one: `shop-public` in the main Worktree and `shop-public--feature-x` in `feature-x`. Its name is the variable `{<engine>_bucket_<name>}`. A name is lowercase letters, digits and `_`, starting with a letter (`user_uploads` gives `shop-user-uploads`), and `public` is a Bucket's only key: anything else is an error. A removed Worktree's declared Buckets become Orphans like its private one. Your Engine's commands needn't know which Bucket is which: Laneway passes `{public}` to `configure`.
+Each Worktree then gets each declared Bucket in each object storage Service its Project uses, made, copied and configured like the private one: `shop-public` in the main Worktree and `shop-public--feature-x` in `feature-x`. Its name is the variable `{<engine>_bucket_<name>}`. A name is lowercase letters, digits and `_`, starting with a letter (`user_uploads` gives `shop-user-uploads`), and `public` is a Bucket's only key: anything else is an error. A removed Worktree's declared Buckets become Orphans like its private one. Your Engine's commands needn't know which Bucket is which: Barn passes `{public}` to `configure`.
 
 ## Hooks and events
 
@@ -260,34 +260,34 @@ A Plugin hooks lifecycle events by listing them under `hooks`. Its module gets a
 | `idle`, `woken` | a Worktree went Idle, or a request woke it |
 | `service_started`, `service_stopped` | a Service the Project uses started or stopped |
 
-Only `preparing` can block: its error, or a failed exec effect, fails setup and keeps the Worktree from becoming Ready, recorded with its output like a failed setup step. Every other hook runs in the background, and its failures become warnings. A Plugin's hooks fire only for Projects that use it: its Recipe or an Integration was detected, its Engine is used, or the Project's config names it under `plugins`. A **machine-wide** Plugin, added with `lane plugin add --global`, is turned on only by personal config (the global config or `laneway.local.toml`), never by a committed `laneway.toml`.
+Only `preparing` can block: its error, or a failed exec effect, fails setup and keeps the Worktree from becoming Ready, recorded with its output like a failed setup step. Every other hook runs in the background, and its failures become warnings. A Plugin's hooks fire only for Projects that use it: its Recipe or an Integration was detected, its Engine is used, or the Project's config names it under `plugins`. A **machine-wide** Plugin, added with `barn plugin add --global`, is turned on only by personal config (the global config or `barn.local.toml`), never by a committed `barn.toml`.
 
 ## Effects
 
 Hooks, commands and Generators return effects, in order. A Plugin may only return the kinds its manifest lists under `capabilities.effects`.
 
-| Kind | SDK | What Laneway does |
+| Kind | SDK | What Barn does |
 | --- | --- | --- |
-| `env` | `sdk.Env(map)` | sets keys in the Worktree's `.env`; keys Laneway's Env Patch sets are left to it, with a warning |
+| `env` | `sdk.Env(map)` | sets keys in the Worktree's `.env`; keys Barn's Env Patch sets are left to it, with a warning |
 | `exec` | `sdk.Exec("php", "artisan", "migrate")` | runs the command in the Worktree with its Runtimes, without a shell |
 | `file` | `sdk.File(block)` | merges a block into a file in the Worktree (see below) |
 | `http` | `sdk.HTTP(req)` | sends the request, only to hosts under `capabilities.http`; a non-2xx response fails the effect |
 | `warning` | `sdk.Warning(msg)` | shows the developer a warning |
 
-A file block (`sdk.FileBlock`) is the part of one file Laneway owns:
+A file block (`sdk.FileBlock`) is the part of one file Barn owns:
 
-- `sdk.Markdown(path, body)`: the body of Laneway's marked block, created if missing. `RemoveMarkdown` takes it out again.
-- `JSON`: what Laneway owns in a JSON object, merged structurally. Each entry sets a key, or, with `Match`, owns the array element whose keys match. `New` is what a file that doesn't exist yet starts as.
+- `sdk.Markdown(path, body)`: the body of Barn's marked block, created if missing. `RemoveMarkdown` takes it out again.
+- `JSON`: what Barn owns in a JSON object, merged structurally. Each entry sets a key, or, with `Match`, owns the array element whose keys match. `New` is what a file that doesn't exist yet starts as.
 
-Laneway never overwrites the rest of the file, and merging the same block again changes nothing.
+Barn never overwrites the rest of the file, and merging the same block again changes nothing.
 
 ## Generators
 
-A Generator merges a tool's config into the developer's committed files when they run `lane generate <plugin>`, and returns only file and warning effects. Generated files are committed, so what a Generator writes must be harmless for teammates without Laneway. The claude and t3 Generators, for example, add a hook that waits until the Worktree is Ready and succeeds quietly when `lane` isn't installed. Laneway merges every block at once, or none if one can't be merged, and tells the developer when generated files are out of date after a Plugin update, without rewriting them itself.
+A Generator merges a tool's config into the developer's committed files when they run `barn generate <plugin>`, and returns only file and warning effects. Generated files are committed, so what a Generator writes must be harmless for teammates without Barn. The claude and t3 Generators, for example, add a hook that waits until the Worktree is Ready and succeeds quietly when `barn` isn't installed. Barn merges every block at once, or none if one can't be merged, and tells the developer when generated files are out of date after a Plugin update, without rewriting them itself.
 
 ## Commands and the Dashboard
 
-A command, `lane <plugin> <name> [args...]`, runs in the Worktree it was typed in and returns effects, such as `sdk.Exec` running a dump tool. Its handler gets the arguments after its name.
+A command, `barn <plugin> <name> [args...]`, runs in the Worktree it was typed in and returns effects, such as `sdk.Exec` running a dump tool. Its handler gets the arguments after its name.
 
 The Dashboard shows what the manifest declares, as data. A Plugin supplies no UI of its own:
 
@@ -301,9 +301,9 @@ The Dashboard shows what the manifest declares, as data. A Plugin supplies no UI
 
 Each item has a scope, which decides where it shows and which placeholders it may use: `project` (`{dashboard_domain}`, `{project}`, `{domain}`), `worktree` (adds `{worktree}`) and `service` (`{dashboard_domain}`, `{service}`, `{engine}`, `{version}`, `{host}`, `{port}`). An action runs one of the Plugin's commands, so it can't be scoped to a Service.
 
-## Testing with `lane plugin test`
+## Testing with `barn plugin test`
 
-`lane plugin test [dir]` runs the Plugin, as built in its directory, against its test cases, with no daemon. Each case is a directory under `testdata/`:
+`barn plugin test [dir]` runs the Plugin, as built in its directory, against its test cases, with no daemon. Each case is a directory under `testdata/`:
 
 ```
 testdata/<case>/project/        a fixture Project, mounted as the Project
@@ -311,7 +311,7 @@ testdata/<case>/events/*.json   sample events for its hooks
 testdata/<case>/golden.json     what the Plugin returned, as accepted
 ```
 
-For a fixture Project, the Recipes and Integrations whose rules detect it return their layers (with the rule that matched), and the Generators their effects. For each sample event, the hook returns its effects. The golden file records all of it, along with the warnings Laneway would show and the effects it would refuse. When what the Plugin returns differs from the golden file, `lane plugin test` shows the diff and fails. `lane plugin test --update` rewrites the golden files: review the diff, then commit it with the change that caused it. A pull request to a Plugin therefore shows, in its golden files, what the Plugin now does.
+For a fixture Project, the Recipes and Integrations whose rules detect it return their layers (with the rule that matched), and the Generators their effects. For each sample event, the hook returns its effects. The golden file records all of it, along with the warnings Barn would show and the effects it would refuse. When what the Plugin returns differs from the golden file, `barn plugin test` shows the diff and fails. `barn plugin test --update` rewrites the golden files: review the diff, then commit it with the change that caused it. A pull request to a Plugin therefore shows, in its golden files, what the Plugin now does.
 
 A sample event is an `sdk.Event` as JSON:
 
@@ -325,20 +325,20 @@ A sample event is an `sdk.Event` as JSON:
 
 Cover each way the Plugin's answer can go: Projects its rules shouldn't detect (their golden file is `{}`), each configuration it reads, and the files it warns about. Go tooling ignores `testdata`, so a Go Plugin keeps its cases beside its source.
 
-In this repository, `go run ./cmd/plugins test` builds every Plugin and runs `lane plugin test` on each; set `LANE` to the `lane` binary to use. CI also runs the e2e tests in [`e2e/`](../e2e) against a Laneway build.
+In this repository, `go run ./cmd/plugins test` builds every Plugin and runs `barn plugin test` on each; set `BARN` to the `barn` binary to use. CI also runs the e2e tests in [`e2e/`](../e2e) against a Barn build.
 
 ## The protocol
 
-The SDK is optional. A module is a WASI command (`wasip1`) that reads one JSON request on stdin and writes one JSON response on stdout; what it writes to stderr goes to Laneway's logs. Calls have a time limit, and there are no host functions and no sockets.
+The SDK is optional. A module is a WASI command (`wasip1`) that reads one JSON request on stdin and writes one JSON response on stdout; what it writes to stderr goes to Barn's logs. Calls have a time limit, and there are no host functions and no sockets.
 
 ```json
 {"api_version": 1, "call": "recipe", "name": "procfile", "dir": "/project", "host_dir": "/home/dev/shop"}
 ```
 
-`call` is `recipe`, `integration`, `generator`, `command` (with `args`) or `hook` (with `event`), and `name` is the Recipe, Integration, Generator, command or event it is for. `dir` is the mounted Project, also the working directory; `host_dir` is where it is on the developer's machine, for reading absolute paths Laneway wrote into its files; `main_dir` is the main Worktree when `dir` is another one.
+`call` is `recipe`, `integration`, `generator`, `command` (with `args`) or `hook` (with `event`), and `name` is the Recipe, Integration, Generator, command or event it is for. `dir` is the mounted Project, also the working directory; `host_dir` is where it is on the developer's machine, for reading absolute paths Barn wrote into its files; `main_dir` is the main Worktree when `dir` is another one.
 
 The response is `{"error": "..."}`, said for the developer, or the result: `{"layer": {...}, "warnings": [...]}` for a Recipe or Integration (a Recipe adds `test_database`, `test_database_warnings` and `test_env`), and `{"effects": [...]}` for the rest. The SDK's types (`sdk.RecipeResult`, `sdk.Effect` and so on) are the reference.
 
 ## Publishing
 
-A Plugin you write is added by hand from its directory (`lane plugin add ./my-plugin`), and from GitHub (`lane plugin add github.com/you/my-plugin`) once Laneway supports it, and is pinned to the hash it had when added. Only the first-party Plugins in this repository are in the Catalog, which Laneway fetches from on its own. [releasing.md](releasing.md) describes how they are released.
+A Plugin you write is added by hand from its directory (`barn plugin add ./my-plugin`), and from GitHub (`barn plugin add github.com/you/my-plugin`) once Barn supports it, and is pinned to the hash it had when added. Only the first-party Plugins in this repository are in the Catalog, which Barn fetches from on its own. [releasing.md](releasing.md) describes how they are released.

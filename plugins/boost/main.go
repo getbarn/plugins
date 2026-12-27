@@ -1,12 +1,12 @@
 // Command boost is the boost Plugin: the Laravel Boost Generator, run by
-// `lane generate boost`. It gives Laravel Boost the agent instructions as a
+// `barn generate boost`. It gives Laravel Boost the agent instructions as a
 // custom guideline, and takes out the blocks an earlier Harness Generator
 // run put in AGENTS.md and CLAUDE.md (see agents.BoostEffects).
 package main
 
 import (
-	"github.com/lanewayhq/plugins/internal/agents"
-	"github.com/lanewayhq/plugins/sdk"
+	"github.com/getbarn/plugins/internal/agents"
+	"github.com/getbarn/plugins/sdk"
 )
 
 func main() {

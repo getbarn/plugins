@@ -8,7 +8,7 @@
 // single quotes are fully literal, double quotes take \" \\ \$ escapes and
 // may span lines, and an unquoted value ends at " #".
 //
-// It is a copy of Laneway's internal/dotenv, which the SDK can't import:
+// It is a copy of Barn's internal/dotenv, which the SDK can't import:
 // keep the two the same.
 package dotenv
 

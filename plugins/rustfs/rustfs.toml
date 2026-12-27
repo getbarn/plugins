@@ -14,7 +14,7 @@ default_version = "1"
 port = 9000
 web_port = 9001
 data_dir = "/data"
-user = "laneway"
+user = "barn"
 
 # RustFS tags only full releases (1.0.4), so version "1" is mapped to one,
 # pinned by digest: the multi-platform index of docker.io/rustfs/rustfs:1.0.4.
@@ -73,7 +73,7 @@ case $code in
 esac
 tags=$(sig -w '%{{http_code}}' "http://127.0.0.1:9000/$b?tagging")
 case $tags in
-*'<Key>laneway-clone</Key>'*) exit 0 ;;
+*'<Key>barn-clone</Key>'*) exit 0 ;;
 *200 | *404) echo "$b" ;;
 *) echo "GET /$b?tagging: $tags" >&2; exit 1 ;;
 esac
@@ -107,7 +107,7 @@ printf '%s' "$xml" | grep -o '<Name>[^<]*</Name>' | sed 's/<[^>]*>//g' || :
 ''']
 # Copies every object of {from} into a new Bucket {to} with rc's cp, which
 # copies on the server (CopyObject) and keeps each object's metadata, unlike
-# rc mirror. {to} is tagged laneway-clone until the copy is complete (so
+# rc mirror. {to} is tagged barn-clone until the copy is complete (so
 # exists doesn't see it if the container stops mid-copy), and dropped if the
 # copy fails.
 clone = ["sh", "-c", '''
@@ -117,7 +117,7 @@ x86_64) arch=amd64 sum=31e79fe7697c870e60f5b5c9008adbb3ad5af7f9f2ab45a3d68585c5f
 aarch64) arch=arm64 sum=a02091205fe4d9fbf0d16a0dac3d46ad7fac7d5266024b5b17e76327a4e88aa8 ;;
 *) echo "rc: no release for $(uname -m)" >&2; exit 1 ;;
 esac
-rc=$HOME/.cache/laneway/rc-$sum
+rc=$HOME/.cache/barn/rc-$sum
 if [ ! -x "$rc" ]; then
   mkdir -p "${rc%/*}"
   tmp=$(mktemp -d "${rc%/*}/fetch.XXXXXX")
@@ -141,7 +141,7 @@ s3() { curl -sS --fail-with-body -o /dev/stderr --aws-sigv4 aws:amz:us-east-1:s3
 drop() { s3 -X DELETE -H 'x-rustfs-force-delete: true' "http://127.0.0.1:9000/$1"; }
 drop "$to" 2>/dev/null || :
 s3 -X PUT "http://127.0.0.1:9000/$to"
-s3 -X PUT --data-binary '<Tagging><TagSet><Tag><Key>laneway-clone</Key><Value>incomplete</Value></Tag></TagSet></Tagging>' "http://127.0.0.1:9000/$to?tagging"
+s3 -X PUT --data-binary '<Tagging><TagSet><Tag><Key>barn-clone</Key><Value>incomplete</Value></Tag></TagSet></Tagging>' "http://127.0.0.1:9000/$to?tagging"
 if ! "$rc" --quiet --no-progress cp --recursive --concurrency 16 "local/$from/" "local/$to/"; then
   drop "$to" || :
   exit 1
@@ -156,7 +156,7 @@ x86_64) arch=amd64 sum=31e79fe7697c870e60f5b5c9008adbb3ad5af7f9f2ab45a3d68585c5f
 aarch64) arch=arm64 sum=a02091205fe4d9fbf0d16a0dac3d46ad7fac7d5266024b5b17e76327a4e88aa8 ;;
 *) echo "rc: no release for $(uname -m)" >&2; exit 1 ;;
 esac
-rc=$HOME/.cache/laneway/rc-$sum
+rc=$HOME/.cache/barn/rc-$sum
 if [ ! -x "$rc" ]; then
   mkdir -p "${rc%/*}"
   tmp=$(mktemp -d "${rc%/*}/fetch.XXXXXX")

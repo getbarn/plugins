@@ -29,7 +29,7 @@ const ManifestFile = "plugin.json"
 // defaultModule is a Plugin's WASM module when its manifest doesn't name one.
 const defaultModule = "plugin.wasm"
 
-// Manifest is what publishing needs from a Plugin's manifest: Laneway checks
+// Manifest is what publishing needs from a Plugin's manifest: Barn checks
 // the rest when it installs the Plugin.
 type Manifest struct {
 	Name         string     `json:"name"`
@@ -108,7 +108,7 @@ func ParseTag(tag string) (name, version string, err error) {
 func nameRE(s string) bool { return name.MatchString(s) }
 
 // PackDir makes the release archive of the Plugin in dir: a gzipped tar of
-// Files, at the top of the archive, the way Laneway unpacks a release. It is
+// Files, at the top of the archive, the way Barn unpacks a release. It is
 // reproducible: the same files make the same bytes, so a release's SHA-256
 // only changes when what it holds does.
 func PackDir(dir string) (Manifest, []byte, error) {
@@ -282,7 +282,7 @@ func Encode(c *Catalog) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
-// PlaceholderKey is the placeholder public key keys/catalog.pub and Laneway
+// PlaceholderKey is the placeholder public key keys/catalog.pub and Barn
 // held before the real Catalog key existed. Nobody holds its private key, so
 // it is refused rather than trusted.
 const PlaceholderKey = "TEFORVdBWS1QTEFDRUhPTERFUi1LRVktU0VFLSM3MSE="
@@ -291,7 +291,7 @@ const PlaceholderKey = "TEFORVdBWS1QTEFDRUhPTERFUi1LRVktU0VFLSM3MSE="
 var ErrPlaceholderKey = errors.New("it is the placeholder key, not the Catalog's real key; see keys/README.md")
 
 // ParsePublicKey reads a public key file: the base64-encoded Ed25519 public
-// key on the first line that isn't blank or a # comment, as Laneway builds
+// key on the first line that isn't blank or a # comment, as Barn builds
 // it in.
 func ParsePublicKey(data []byte) (ed25519.PublicKey, error) {
 	text := keyLine(data)
@@ -319,7 +319,7 @@ func ParsePrivateKey(data []byte) (ed25519.PrivateKey, error) {
 // ParsePublicKey read them.
 func EncodeKeys(key ed25519.PrivateKey) (private, public []byte) {
 	pub := key.Public().(ed25519.PublicKey)
-	private = []byte("# Laneway Catalog signing key (Ed25519 seed). Keep it offline; never commit it.\n" +
+	private = []byte("# Barn Catalog signing key (Ed25519 seed). Keep it offline; never commit it.\n" +
 		base64.StdEncoding.EncodeToString(key.Seed()) + "\n")
 	public = []byte(base64.StdEncoding.EncodeToString(pub) + "\n")
 	return private, public

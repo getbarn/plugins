@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/lanewayhq/plugins/sdk"
+	"github.com/getbarn/plugins/sdk"
 )
 
 // testEnvFile is the env file Laravel loads instead of .env when APP_ENV is
@@ -28,8 +28,8 @@ func autoTestDatabase(p sdk.Project) bool {
 }
 
 // testDatabaseWarnings warns when the Project's PHPUnit configuration sets
-// DB_DATABASE: it wins over .env.testing, which Laneway points at the
-// Worktree's Test Database, and Laneway never edits it.
+// DB_DATABASE: it wins over .env.testing, which Barn points at the
+// Worktree's Test Database, and Barn never edits it.
 func testDatabaseWarnings(p sdk.Project) []string {
 	php := readPHPUnit(p)
 	database, ok := php.setting("DB_DATABASE")
@@ -38,7 +38,7 @@ func testDatabaseWarnings(p sdk.Project) []string {
 	}
 	return []string{fmt.Sprintf("%s sets DB_DATABASE to %q, so the Project's tests use that database "+
 		"instead of the Worktree's Test Database; remove DB_DATABASE from %s and let %s set it "+
-		"(Laneway patches %s, but never edits %s)", php.file, database, php.file, testEnvFile, testEnvFile, php.file)}
+		"(Barn patches %s, but never edits %s)", php.file, database, php.file, testEnvFile, testEnvFile, php.file)}
 }
 
 // phpunit is what the Recipe reads of a Project's PHPUnit configuration: the

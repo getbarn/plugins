@@ -1,22 +1,22 @@
-// Package sdk is the Go SDK for Laneway Plugins: it hides the JSON plumbing
-// between Laneway and a Plugin's WASM module (ADR-0007), so a Plugin is its
+// Package sdk is the Go SDK for Barn Plugins: it hides the JSON plumbing
+// between Barn and a Plugin's WASM module (ADR-0007), so a Plugin is its
 // handlers and a main that calls Run.
 //
 // A Plugin's module is a WASI command, built with
 //
 //	GOOS=wasip1 GOARCH=wasm go build -o plugin.wasm .
 //
-// Laneway runs it once per call: it writes one JSON request to the module's
+// Barn runs it once per call: it writes one JSON request to the module's
 // stdin and reads one JSON response from its stdout. The Project's directory
 // is mounted read-only and is the working directory, so a handler reads the
 // Project's files with relative paths. What the module writes to stderr goes
-// to Laneway's logs.
+// to Barn's logs.
 //
-// `lane plugin test`, run in the Plugin's directory, runs the Plugin against
+// `barn plugin test`, run in the Plugin's directory, runs the Plugin against
 // the test cases under testdata/<case>/: a fixture Project in project/ and
 // sample events for its hooks in events/<name>.json. It compares the layers
 // and effects the Plugin returns with the case's golden.json and shows each
-// difference as a diff; `lane plugin test --update` rewrites the golden
+// difference as a diff; `barn plugin test --update` rewrites the golden
 // files. It needs no daemon.
 //
 // The first-party Plugins in this repository (plugins/) are written with
@@ -45,11 +45,11 @@ const (
 	CallIntegration = "integration"
 )
 
-// Request is what Laneway sends a Plugin's module on stdin.
+// Request is what Barn sends a Plugin's module on stdin.
 type Request struct {
-	// APIVersion is the Plugin API version Laneway speaks.
+	// APIVersion is the Plugin API version Barn speaks.
 	APIVersion int `json:"api_version"`
-	// Call is what Laneway asks for, such as CallRecipe.
+	// Call is what Barn asks for, such as CallRecipe.
 	Call string `json:"call"`
 	// Name names what answers the call, such as the Recipe's or
 	// Integration's name as the manifest declares it.
@@ -59,7 +59,7 @@ type Request struct {
 	// is the Worktree the command was run in.
 	Dir string `json:"dir"`
 	// HostDir is the Project's directory on the developer's machine, which
-	// the module can't open: it is how absolute paths Laneway wrote into
+	// the module can't open: it is how absolute paths Barn wrote into
 	// the Project's files, such as a SQLite file in .env, are read.
 	HostDir string `json:"host_dir,omitempty"`
 	// MainDir is the main Worktree's directory as the module sees it,
@@ -115,8 +115,8 @@ func (r Response) MarshalJSON() ([]byte, error) {
 
 // RecipeResult is what a Recipe returns for a Project it detected.
 type RecipeResult struct {
-	// Layer is the Recipe's config layer, under the Project's laneway.toml
-	// and laneway.local.toml.
+	// Layer is the Recipe's config layer, under the Project's barn.toml
+	// and barn.local.toml.
 	Layer Layer `json:"layer"`
 	// TestDatabase is whether the Project's tests use a Test Database,
 	// deciding database.test = "auto".
@@ -124,13 +124,13 @@ type RecipeResult struct {
 	// TestDatabaseWarnings are reasons the Project's tests may bypass their
 	// Test Database, each naming the file at fault.
 	TestDatabaseWarnings []string `json:"test_database_warnings,omitempty"`
-	// TestEnv is the env file the Project's tests read, which Laneway
+	// TestEnv is the env file the Project's tests read, which Barn
 	// points at the Test Database; nil for .env.testing, replacing .env.
 	TestEnv *TestEnv `json:"test_env,omitempty"`
 	// ExportEnv says the stack reads its settings from the environment
 	// rather than from .env (such as Rails without the dotenv gem), so
-	// Laneway exports the Worktree's .env into the commands it runs there:
-	// setup steps, hooks' and commands' exec effects, and `lane exec`. Its
+	// Barn exports the Worktree's .env into the commands it runs there:
+	// setup steps, hooks' and commands' exec effects, and `barn exec`. Its
 	// Processes load .env themselves.
 	ExportEnv bool `json:"export_env,omitempty"`
 	// Warnings are problems worth telling the developer about that don't
@@ -143,8 +143,8 @@ type TestEnv struct {
 	// File is its name in the Worktree, such as ".env.test".
 	File string `json:"file"`
 	// Layered means the tests read File over .env, so a File holding only
-	// what Laneway sets is complete and Laneway may create it. Otherwise
-	// File replaces .env for the tests, and Laneway only patches one the
+	// what Barn sets is complete and Barn may create it. Otherwise
+	// File replaces .env for the tests, and Barn only patches one the
 	// Worktree has, or a copy of the main Worktree's.
 	Layered bool `json:"layered,omitempty"`
 }
@@ -153,7 +153,7 @@ type TestEnv struct {
 // detected.
 type IntegrationResult struct {
 	// Layer is the Integration's config layer, applied over the Recipe's
-	// and under the Project's laneway.toml and laneway.local.toml. It may
+	// and under the Project's barn.toml and barn.local.toml. It may
 	// not choose the Primary Process, and a key another Integration sets
 	// to a different value is an error unless the Project's config sets
 	// it.
@@ -163,8 +163,8 @@ type IntegrationResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Layer is a config layer, keyed like laneway.toml. Empty fields aren't set,
-// so the Project's laneway.toml (or Laneway's defaults) decide them. A
+// Layer is a config layer, keyed like barn.toml. Empty fields aren't set,
+// so the Project's barn.toml (or Barn's defaults) decide them. A
 // Service's version may be "", for its Engine's default version.
 type Layer struct {
 	Name         string             `json:"name,omitempty"`
@@ -270,7 +270,7 @@ func Serve(p Plugin, r io.Reader, w io.Writer) error {
 
 func handle(p Plugin, req Request) (Response, error) {
 	if req.APIVersion != APIVersion {
-		return Response{}, fmt.Errorf("this Plugin speaks Plugin API version %d, but Laneway sent version %d", APIVersion, req.APIVersion)
+		return Response{}, fmt.Errorf("this Plugin speaks Plugin API version %d, but Barn sent version %d", APIVersion, req.APIVersion)
 	}
 	project := Project{Dir: req.Dir, HostDir: req.HostDir, MainDir: req.MainDir}
 	switch req.Call {

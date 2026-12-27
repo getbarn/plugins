@@ -1,9 +1,9 @@
 // Package detect is detection rules as data: how a Recipe or Integration
 // says which Projects it recognises, declared rather than coded, so that
-// Laneway can match a Project against Plugins it hasn't fetched yet
+// Barn can match a Project against Plugins it hasn't fetched yet
 // (ADR-0007). It reads the Project's files only.
 //
-// It is a copy of Laneway's internal/detect, which the SDK can't import:
+// It is a copy of Barn's internal/detect, which the SDK can't import:
 // keep the two the same.
 package detect
 

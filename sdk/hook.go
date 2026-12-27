@@ -13,7 +13,7 @@ const (
 	EventLink = "link"
 	// EventUnlink: a Project was Unlinked. Event.Worktree is nil; the main
 	// Worktree is mounted, and exec effects run there. The Project has no
-	// .env Laneway manages any more, so env effects are skipped.
+	// .env Barn manages any more, so env effects are skipped.
 	EventUnlink = "unlink"
 	// EventPreparing: a Worktree is being prepared. The hook runs as one
 	// of its setup steps, after on_create, and an error or a failed exec
@@ -33,7 +33,7 @@ const (
 	// EventProcessStarted: a Worktree's Process started, including after a
 	// crash. Event.Process says which.
 	EventProcessStarted = "process_started"
-	// EventProcessStopped: Laneway stopped a Worktree's Process.
+	// EventProcessStopped: Barn stopped a Worktree's Process.
 	EventProcessStopped = "process_stopped"
 	// EventProcessCrashed: a Worktree's Process exited without being
 	// stopped. Event.Process says how (Exit) and whether it won't be
@@ -96,7 +96,7 @@ type EventWorktree struct {
 
 // EventProcess is the Process a Process event happened to.
 type EventProcess struct {
-	// Name is its name in laneway.toml, such as "web".
+	// Name is its name in barn.toml, such as "web".
 	Name string `json:"name"`
 	// Command is the command it runs, as run, with {port} replaced.
 	Command string `json:"command"`
@@ -113,7 +113,7 @@ type EventProcess struct {
 
 // EventService is the Service a Service event happened to.
 type EventService struct {
-	// Name is how Laneway names it, such as "redis:7".
+	// Name is how Barn names it, such as "redis:7".
 	Name string `json:"name"`
 	// Engine and Version make up the name.
 	Engine  string `json:"engine"`
@@ -123,12 +123,12 @@ type EventService struct {
 	Port int    `json:"port"`
 }
 
-// HookResult is what a hook returns: the effects Laneway applies, in order.
+// HookResult is what a hook returns: the effects Barn applies, in order.
 type HookResult struct {
 	Effects []Effect `json:"effects"`
 }
 
-// Hook answers a CallHook: it returns the effects Laneway applies for the
+// Hook answers a CallHook: it returns the effects Barn applies for the
 // event, in order. An error fails a Preparing hook (and so setup), and is a
 // warning for any other.
 type Hook func(Project, Event) ([]Effect, error)
