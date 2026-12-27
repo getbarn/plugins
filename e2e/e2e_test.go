@@ -1,14 +1,14 @@
 //go:build e2e
 
 // Package e2e tests the first-party Plugins' releases against a real
-// Laneway build, driven only through its `lane` binary ($LANE), with a
+// Barn build, driven only through its `barn` binary ($BARN), with a
 // daemon of its own in a throwaway home:
 //
 //	go run ./cmd/plugins build
-//	LANE=/path/to/lane LANEWAY_SRC=/path/to/laneway go test -tags e2e ./e2e
+//	BARN=/path/to/barn BARN_SRC=/path/to/barn go test -tags e2e ./e2e
 //
-// LANEWAY_SRC, Laneway's source, is optional: with it, the Plugins are also
-// checked against the copies Laneway still builds in, for as long as it
+// BARN_SRC, Barn's source, is optional: with it, the Plugins are also
+// checked against the copies Barn still builds in, for as long as it
 // does.
 package e2e
 
@@ -30,27 +30,27 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lanewayhq/plugins/internal/catalog"
+	"github.com/getbarn/plugins/internal/catalog"
 )
 
 // root is the repository's root, from this package's directory.
 const root = ".."
 
-var lane string
+var barn string
 
 func TestMain(m *testing.M) {
 	os.Exit(run(m))
 }
 
 func run(m *testing.M) int {
-	lane = os.Getenv("LANE")
-	if lane == "" {
-		fmt.Fprintln(os.Stderr, "e2e: set LANE to the lane binary to test against")
+	barn = os.Getenv("BARN")
+	if barn == "" {
+		fmt.Fprintln(os.Stderr, "e2e: set BARN to the barn binary to test against")
 		return 1
 	}
 	// A throwaway home. The daemon's socket is under XDG_RUNTIME_DIR,
 	// which must be short: a Unix socket's path has a small limit.
-	home, err := os.MkdirTemp("", "lw")
+	home, err := os.MkdirTemp("", "bn")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -83,7 +83,7 @@ func run(m *testing.M) int {
 	return m.Run()
 }
 
-// startDaemon starts `lane daemon` on free loopback ports and waits until
+// startDaemon starts `barn daemon` on free loopback ports and waits until
 // the CLI reaches it.
 func startDaemon(home string) (stop func(), err error) {
 	https, http := freePort(), freePort()
@@ -91,7 +91,7 @@ func startDaemon(home string) (stop func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(lane, "daemon", "--https-addr", https, "--http-addr", http)
+	cmd := exec.Command(barn, "daemon", "--https-addr", https, "--http-addr", http)
 	cmd.Stdout, cmd.Stderr = log, log
 	if err := cmd.Start(); err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func startDaemon(home string) (stop func(), err error) {
 		log.Close()
 	}
 	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
-		if exec.Command(lane, "plugin", "list").Run() == nil {
+		if exec.Command(barn, "plugin", "list").Run() == nil {
 			return stop, nil
 		}
 	}
@@ -127,9 +127,9 @@ type result struct {
 
 func (r result) String() string { return r.stdout + r.stderr }
 
-// runLane runs lane with args in dir.
-func runLane(dir string, args ...string) result {
-	cmd := exec.Command(lane, args...)
+// runBarn runs barn with args in dir.
+func runBarn(dir string, args ...string) result {
+	cmd := exec.Command(barn, args...)
 	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -137,11 +137,11 @@ func runLane(dir string, args ...string) result {
 	return result{stdout.String(), stderr.String(), err}
 }
 
-func mustLane(t *testing.T, dir string, args ...string) result {
+func mustBarn(t *testing.T, dir string, args ...string) result {
 	t.Helper()
-	r := runLane(dir, args...)
+	r := runBarn(dir, args...)
 	if r.err != nil {
-		t.Fatalf("lane %s: %v\n%s", strings.Join(args, " "), r.err, r)
+		t.Fatalf("barn %s: %v\n%s", strings.Join(args, " "), r.err, r)
 	}
 	return r
 }
@@ -160,7 +160,7 @@ func plugins(t *testing.T) []string {
 	return names
 }
 
-// release is the Plugin name's release, unpacked the way Laneway unpacks
+// release is the Plugin name's release, unpacked the way Barn unpacks
 // one it downloads, into a new directory.
 func release(t *testing.T, name string) string {
 	t.Helper()
@@ -203,41 +203,41 @@ func TestEachReleasePassesItsPluginsTestCases(t *testing.T) {
 	for _, name := range plugins(t) {
 		t.Run(name, func(t *testing.T) {
 			dir := withTestCases(t, name, release(t, name))
-			res := runLane(dir, "plugin", "test")
+			res := runBarn(dir, "plugin", "test")
 			if res.err != nil {
-				t.Fatalf("lane plugin test on the %s release: %v\n%s", name, res.err, res)
+				t.Fatalf("barn plugin test on the %s release: %v\n%s", name, res.err, res)
 			}
 		})
 	}
 }
 
-// builtInRefusal is how `lane plugin add` refuses a Plugin named like one
-// built into Laneway (until lanewayhq/laneway#72 takes them out).
-var builtInRefusal = regexp.MustCompile(`built-in Plugin named|name of a Plugin built into Laneway`)
+// builtInRefusal is how `barn plugin add` refuses a Plugin named like one
+// built into Barn (until getbarn/barn#72 takes them out).
+var builtInRefusal = regexp.MustCompile(`built-in Plugin named|name of a Plugin built into Barn`)
 
-// add adds the release of the Plugin name in dir. While Laneway still
+// add adds the release of the Plugin name in dir. While Barn still
 // builds in a Plugin of that name, it adds a copy renamed e2e-<name>, its
 // Recipes, Integrations and Engines renamed likewise (its Generators keep
 // their names: its module answers to them), and reports it as builtIn. It
 // returns the name added, and removes it when the test ends.
 func add(t *testing.T, name, dir string) (added string, builtIn bool) {
 	t.Helper()
-	res := runLane(dir, "plugin", "add", "--yes", dir)
+	res := runBarn(dir, "plugin", "add", "--yes", dir)
 	if res.err != nil && builtInRefusal.MatchString(res.stderr) {
 		builtIn = true
 		name = "e2e-" + name
 		rename(t, dir, name)
-		res = runLane(dir, "plugin", "add", "--yes", dir)
+		res = runBarn(dir, "plugin", "add", "--yes", dir)
 	}
 	if res.err != nil {
-		t.Fatalf("lane plugin add %s: %v\n%s", name, res.err, res)
+		t.Fatalf("barn plugin add %s: %v\n%s", name, res.err, res)
 	}
 	if !strings.Contains(res.stdout, "Added Plugin "+name+" ") {
-		t.Fatalf("lane plugin add %s said:\n%s", name, res)
+		t.Fatalf("barn plugin add %s said:\n%s", name, res)
 	}
 	t.Cleanup(func() {
-		if r := runLane(dir, "plugin", "remove", name); r.err != nil {
-			t.Errorf("lane plugin remove %s: %v\n%s", name, r.err, r)
+		if r := runBarn(dir, "plugin", "remove", name); r.err != nil {
+			t.Errorf("barn plugin remove %s: %v\n%s", name, r.err, r)
 		}
 	})
 	return name, builtIn
@@ -287,16 +287,16 @@ func rename(t *testing.T, dir, name string) {
 	}
 }
 
-func TestLanePluginAddAcceptsEachRelease(t *testing.T) {
+func TestBarnPluginAddAcceptsEachRelease(t *testing.T) {
 	var added []string
 	for _, name := range plugins(t) {
 		n, _ := add(t, name, release(t, name))
 		added = append(added, n)
 	}
-	list := mustLane(t, root, "plugin", "list")
+	list := mustBarn(t, root, "plugin", "list")
 	for _, n := range added {
 		if !strings.Contains(list.stdout, n) {
-			t.Errorf("lane plugin list doesn't show %s:\n%s", n, list)
+			t.Errorf("barn plugin list doesn't show %s:\n%s", n, list)
 		}
 	}
 }
@@ -304,11 +304,11 @@ func TestLanePluginAddAcceptsEachRelease(t *testing.T) {
 // generators are the Plugins that add Generators.
 var generators = []string{"claude", "t3", "boost"}
 
-// TestEachGeneratorWritesWhatLanewaysBuiltInOneDoes runs each Generator
-// Plugin's release with `lane generate` on each of its fixture Projects, in
-// a git repository, and, while Laneway builds in a Generator of the same
+// TestEachGeneratorWritesWhatBarnsBuiltInOneDoes runs each Generator
+// Plugin's release with `barn generate` on each of its fixture Projects, in
+// a git repository, and, while Barn builds in a Generator of the same
 // name, checks that both write the same files.
-func TestEachGeneratorWritesWhatLanewaysBuiltInOneDoes(t *testing.T) {
+func TestEachGeneratorWritesWhatBarnsBuiltInOneDoes(t *testing.T) {
 	for _, name := range generators {
 		t.Run(name, func(t *testing.T) {
 			added, builtIn := add(t, name, release(t, name))
@@ -319,14 +319,14 @@ func TestEachGeneratorWritesWhatLanewaysBuiltInOneDoes(t *testing.T) {
 			for _, project := range cases {
 				t.Run(filepath.Base(filepath.Dir(project)), func(t *testing.T) {
 					got := repository(t, project)
-					mustLane(t, got, "generate", added)
+					mustBarn(t, got, "generate", added)
 					if !builtIn {
 						return
 					}
 					want := repository(t, project)
-					mustLane(t, want, "generate", name)
+					mustBarn(t, want, "generate", name)
 					if g, w := tree(t, got), tree(t, want); !slices.Equal(g, w) {
-						t.Errorf("lane generate %s wrote:\n%s\nbut Laneway's built-in %s writes:\n%s",
+						t.Errorf("barn generate %s wrote:\n%s\nbut Barn's built-in %s writes:\n%s",
 							added, strings.Join(g, "\n"), name, strings.Join(w, "\n"))
 					}
 				})
@@ -418,14 +418,14 @@ func tree(t *testing.T, dir string) []string {
 	return files
 }
 
-// TestLanewaysBuiltInPluginsAgreeWithThePlugins checks, while Laneway
+// TestBarnsBuiltInPluginsAgreeWithThePlugins checks, while Barn
 // still builds the first-party Plugins in, that its copies are the
 // Plugins here: its WASM modules pass these Plugins' test cases, and its
-// Engine manifests are these. It needs LANEWAY_SRC.
-func TestLanewaysBuiltInPluginsAgreeWithThePlugins(t *testing.T) {
-	src := os.Getenv("LANEWAY_SRC")
+// Engine manifests are these. It needs BARN_SRC.
+func TestBarnsBuiltInPluginsAgreeWithThePlugins(t *testing.T) {
+	src := os.Getenv("BARN_SRC")
 	if src == "" {
-		t.Skip("LANEWAY_SRC isn't set")
+		t.Skip("BARN_SRC isn't set")
 	}
 	checked := 0
 	for _, name := range plugins(t) {
@@ -436,8 +436,8 @@ func TestLanewaysBuiltInPluginsAgreeWithThePlugins(t *testing.T) {
 				os.MkdirAll(dir, 0o755)
 				copyFile(t, filepath.Join(src, "internal", "builtin", name, "plugin.json"), filepath.Join(dir, "plugin.json"))
 				gunzip(t, gz, filepath.Join(dir, "plugin.wasm"))
-				if res := runLane(withTestCases(t, name, dir), "plugin", "test"); res.err != nil {
-					t.Errorf("Laneway's built-in %s module doesn't pass the Plugin's test cases: %v\n%s", name, res.err, res)
+				if res := runBarn(withTestCases(t, name, dir), "plugin", "test"); res.err != nil {
+					t.Errorf("Barn's built-in %s module doesn't pass the Plugin's test cases: %v\n%s", name, res.err, res)
 				}
 			}
 			engines, _ := filepath.Glob(filepath.Join(src, "internal", "plugin", "builtin", name, "*.toml"))
@@ -452,13 +452,13 @@ func TestLanewaysBuiltInPluginsAgreeWithThePlugins(t *testing.T) {
 					t.Fatal(err)
 				}
 				if !bytes.Equal(ours, theirs) {
-					t.Errorf("plugins/%s/%s isn't Laneway's built-in %s", name, filepath.Base(builtIn), builtIn)
+					t.Errorf("plugins/%s/%s isn't Barn's built-in %s", name, filepath.Base(builtIn), builtIn)
 				}
 			}
 		})
 	}
 	if checked == 0 {
-		t.Skip("Laneway builds in none of the Plugins any more")
+		t.Skip("Barn builds in none of the Plugins any more")
 	}
 }
 

@@ -3,7 +3,7 @@ package main
 import (
 	"go.yaml.in/yaml/v3"
 
-	"github.com/lanewayhq/plugins/sdk"
+	"github.com/getbarn/plugins/sdk"
 )
 
 // redis adds Redis, at its Engine's default version, when the app uses it in

@@ -4,7 +4,7 @@
 //
 //	go run ./cmd/plugins build [plugin...]       build each Plugin's WASM module
 //	go run ./cmd/plugins test [-update] [plugin...]
-//	                                             run `lane plugin test` for each Plugin
+//	                                             run `barn plugin test` for each Plugin
 //	go run ./cmd/plugins pack [-tag name/vX.Y.Z] [-out dist] plugin
 //	                                             write a Plugin's release files
 //	go run ./cmd/plugins catalog -releases dir [-base-url url] [-o catalog/catalog.json]
@@ -32,7 +32,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/lanewayhq/plugins/internal/catalog"
+	"github.com/getbarn/plugins/internal/catalog"
 )
 
 // pluginsDir holds one directory per Plugin, named after it.
@@ -40,7 +40,7 @@ const pluginsDir = "plugins"
 
 // DefaultBaseURL is where releases are downloaded from: a release's archive
 // is at <base>/<tag>/<archive>, the GitHub release of its tag.
-const DefaultBaseURL = "https://github.com/lanewayhq/plugins/releases/download"
+const DefaultBaseURL = "https://github.com/getbarn/plugins/releases/download"
 
 var commands = map[string]func(args []string) error{
 	"build":   runBuild,
@@ -155,7 +155,7 @@ func build(name string) error {
 
 func runTest(args []string) error {
 	fs := flag.NewFlagSet("test", flag.ExitOnError)
-	lane := fs.String("lane", envOr("LANE", "lane"), "the `lane` binary to test with ($LANE)")
+	barn := fs.String("barn", envOr("BARN", "barn"), "the `barn` binary to test with ($BARN)")
 	update := fs.Bool("update", false, "rewrite the golden files with what each Plugin returns now")
 	fs.Parse(args)
 	names, err := selected(fs.Args())
@@ -172,18 +172,18 @@ func runTest(args []string) error {
 		if *update {
 			cmdArgs = append(cmdArgs, "--update")
 		}
-		cmd := exec.Command(*lane, cmdArgs...)
+		cmd := exec.Command(*barn, cmdArgs...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
 			var exit *exec.ExitError
 			if !errors.As(err, &exit) {
-				return fmt.Errorf("running %s: %w", *lane, err)
+				return fmt.Errorf("running %s: %w", *barn, err)
 			}
 			failed = append(failed, n)
 		}
 	}
 	if len(failed) > 0 {
-		return fmt.Errorf("`lane plugin test` failed for %s", strings.Join(failed, ", "))
+		return fmt.Errorf("`barn plugin test` failed for %s", strings.Join(failed, ", "))
 	}
 	return nil
 }
@@ -196,7 +196,7 @@ func envOr(key, def string) string {
 }
 
 // runPack writes the release files of one Plugin into the output directory:
-// its archive (what Laneway downloads, and the Catalog lists the SHA-256
+// its archive (what Barn downloads, and the Catalog lists the SHA-256
 // of), its manifest beside it, and a SHA256SUMS file.
 func runPack(args []string) error {
 	fs := flag.NewFlagSet("pack", flag.ExitOnError)
@@ -306,7 +306,7 @@ func catalogArg(fs *flag.FlagSet) string {
 }
 
 // runSign signs the Catalog with the private key, writing the signature
-// beside it (catalog.json.sig), as Laneway downloads it. Run it offline.
+// beside it (catalog.json.sig), as Barn downloads it. Run it offline.
 func runSign(args []string) error {
 	fs := flag.NewFlagSet("sign", flag.ExitOnError)
 	keyFile := fs.String("key", "", "the private key `file` (see keygen)")
@@ -327,7 +327,7 @@ func runSign(args []string) error {
 	if err != nil {
 		return err
 	}
-	// Refuse to sign what Laneway wouldn't read.
+	// Refuse to sign what Barn wouldn't read.
 	sig := catalog.Sign(data, key)
 	if _, err := catalog.Verify(data, sig, key.Public().(ed25519.PublicKey)); err != nil {
 		return fmt.Errorf("%s: %w", file, err)
@@ -340,7 +340,7 @@ func runSign(args []string) error {
 }
 
 // runVerify checks the Catalog's signature against the public key, the way
-// Laneway does, and that it is a Catalog Laneway reads.
+// Barn does, and that it is a Catalog Barn reads.
 func runVerify(args []string) error {
 	fs := flag.NewFlagSet("verify", flag.ExitOnError)
 	pubFile := fs.String("pub", filepath.Join("keys", "catalog.pub"), "the public key `file`")
@@ -364,7 +364,7 @@ func runVerify(args []string) error {
 	}
 	c, err := catalog.Verify(data, sig, pub)
 	if err != nil {
-		return fmt.Errorf("%s: Laneway would refuse it: %w", file, err)
+		return fmt.Errorf("%s: Barn would refuse it: %w", file, err)
 	}
 	fmt.Printf("%s is signed with %s: %d Plugins\n", file, *pubFile, len(c.Plugins))
 	return nil

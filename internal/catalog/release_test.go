@@ -83,7 +83,7 @@ func TestAPluginThatNeedsAModuleIsntPackedUntilItIsBuilt(t *testing.T) {
 	}
 }
 
-func TestTheCatalogListsPluginsByNameAndReleasesOldestFirstAndIsSignedAsLanewayReadsIt(t *testing.T) {
+func TestTheCatalogListsPluginsByNameAndReleasesOldestFirstAndIsSignedAsBarnReadsIt(t *testing.T) {
 	_, kv, err := PackDir(plugin(t, map[string]string{"plugin.json": engineManifest, "kv.toml": "name = \"kv\"\n"}))
 	if err != nil {
 		t.Fatal(err)

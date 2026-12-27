@@ -1,13 +1,15 @@
 // Command claude is the claude Plugin: the Claude Code Generator, run by
-// `lane generate claude` (and `lane harness add claude`). It merges a
+// `barn generate claude` (and `barn harness add claude`). It merges a
 // SessionStart hook that waits until the Worktree is Ready into Claude Code's
 // project settings, and the agent instructions into AGENTS.md or Laravel
 // Boost's guidelines.
 package main
 
 import (
-	"github.com/lanewayhq/plugins/internal/agents"
-	"github.com/lanewayhq/plugins/sdk"
+	"strings"
+
+	"github.com/getbarn/plugins/internal/agents"
+	"github.com/getbarn/plugins/sdk"
 )
 
 func main() {
@@ -18,8 +20,11 @@ func main() {
 const claudeSettings = ".claude/settings.json"
 
 // claudeStatusMessage is the spinner text of the generated SessionStart hook,
-// and how Laneway recognises its own hook on later runs.
-const claudeStatusMessage = "Laneway: waiting for this Worktree to be Ready (from `lane harness add claude`)"
+// and how Barn recognises its own hook on later runs.
+const (
+	claudeStatusMessage       = "Barn: waiting for this Worktree to be Ready (from `barn harness add claude`)"
+	legacyClaudeStatusMessage = "Laneway: waiting for this Worktree to be Ready (from `lane harness add claude`)"
+)
 
 // claudeHandler is a Claude Code hook handler, its keys in the order Claude
 // Code's docs write them.
@@ -34,15 +39,21 @@ type claudeHandler struct {
 // Code's project settings that runs agents.ReadyCommand: SessionStart hooks run on
 // startup, resume, /clear and compaction; Claude's first response waits for
 // them, and a hook's stdout (the Worktree's URL) becomes part of the agent's
-// context. Laneway's hook is the one with its status message, wherever it
+// context. Barn's hook is the one with its status message, wherever it
 // is, so it is repaired in place, or else added as a group of its own. It
 // also adds the agent instructions to AGENTS.md, and imports them into
 // CLAUDE.md.
 func generate(p sdk.Project) (sdk.GeneratorResult, error) {
+	matchStatus := claudeStatusMessage
+	if data, err := p.ReadFile(claudeSettings); err == nil &&
+		!strings.Contains(string(data), claudeStatusMessage) &&
+		strings.Contains(string(data), legacyClaudeStatusMessage) {
+		matchStatus = legacyClaudeStatusMessage
+	}
 	handler := claudeHandler{Type: "command", Command: agents.ReadyCommand, Timeout: agents.ReadyTimeout, StatusMessage: claudeStatusMessage}
 	settings := sdk.File(sdk.FileBlock{Path: claudeSettings, JSON: &sdk.JSONBlock{Entries: []sdk.JSONEntry{{
 		At:    []string{"hooks", "SessionStart"},
-		Match: map[string]any{"hooks": []any{map[string]any{"statusMessage": claudeStatusMessage}}},
+		Match: map[string]any{"hooks": []any{map[string]any{"statusMessage": matchStatus}}},
 		Value: map[string]any{"hooks": []any{handler}},
 	}}}})
 	instructions, err := agents.InstructionEffects(p, true)

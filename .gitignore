@@ -1,6 +1,6 @@
 # Built by `go run ./cmd/plugins build`; releases ship them, the repository doesn't.
 /plugins/*/plugin.wasm
 /dist/
-/.laneway/
+/.barn/
 # Built by scripts/build-catalog.sh; the signed Catalog is published as a release, not committed.
 /catalog/

@@ -8,10 +8,10 @@ default_version = "8.4"
 image = "docker.io/library/mysql"
 port = 3306
 data_dir = "/var/lib/mysql"
-user = "laneway"
+user = "barn"
 # The image's entrypoint runs a command that isn't mysqld as is; this one
 # writes the script, then runs the entrypoint with mysqld.
-command = ["sh", "-c", '''printf '%s\n' "GRANT ALL PRIVILEGES ON *.* TO '{user}'@'%' WITH GRANT OPTION;" > /docker-entrypoint-initdb.d/laneway.sql && exec docker-entrypoint.sh mysqld''']
+command = ["sh", "-c", '''printf '%s\n' "GRANT ALL PRIVILEGES ON *.* TO '{user}'@'%' WITH GRANT OPTION;" > /docker-entrypoint-initdb.d/barn.sql && exec docker-entrypoint.sh mysqld''']
 
 [env]
 MYSQL_ROOT_PASSWORD = "{password}"
@@ -36,14 +36,14 @@ command = ["mysqladmin", "ping", "--silent"]
 # on their command line. mysql prints rows as --batch does, no headers.
 #
 # MySQL can't create a database and its contents all at once, so clone puts
-# a table, laneway_copy_in_progress, in the database it is building and drops
-# it last: a database that still has it is a copy cut short (Laneway was
+# a table, barn_copy_in_progress, in the database it is building and drops
+# it last: a database that still has it is a copy cut short (Barn was
 # killed half way), which exists says isn't there, so create and clone drop
 # it first.
 [database]
 max_name = 64
 exists = ["env", "MYSQL_PWD={password}", "mysql", "--user={user}", "--batch", "--skip-column-names",
-  "--execute=SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{db}' AND SCHEMA_NAME NOT IN (SELECT TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_SCHEMA = '{db}' AND TABLE_NAME = 'laneway_copy_in_progress')"]
+  "--execute=SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{db}' AND SCHEMA_NAME NOT IN (SELECT TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_SCHEMA = '{db}' AND TABLE_NAME = 'barn_copy_in_progress')"]
 # It runs only once exists has said {db} isn't there, so a database by that
 # name is a copy cut short.
 create = ["env", "MYSQL_PWD={password}", "mysql", "--user={user}", "--batch", "--skip-column-names",
@@ -85,10 +85,10 @@ if [ -z "$charset" ]; then
   printf "the database %s doesn't exist\n" "$from" >&2
   exit 1
 fi
-sql "DROP DATABASE IF EXISTS \`$to\`; CREATE DATABASE \`$to\` CHARACTER SET $charset; CREATE TABLE \`$to\`.laneway_copy_in_progress (id int)" || exit 1
+sql "DROP DATABASE IF EXISTS \`$to\`; CREATE DATABASE \`$to\` CHARACTER SET $charset; CREATE TABLE \`$to\`.barn_copy_in_progress (id int)" || exit 1
 if mysqldump --user="$user" --single-transaction --routines --triggers --skip-events --no-tablespaces --set-gtid-purged=OFF "$from" |
   mysql --user="$user" --database="$to" &&
-  sql "DROP TABLE \`$to\`.laneway_copy_in_progress"; then
+  sql "DROP TABLE \`$to\`.barn_copy_in_progress"; then
   exit 0
 fi
 sql "DROP DATABASE IF EXISTS \`$to\`"

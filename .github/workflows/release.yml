@@ -1,7 +1,7 @@
 name: Release
 
 # A tag <plugin>/v<version>, such as laravel/v1.2.0, releases that Plugin:
-# after its tests pass against Laneway, its release (the archive Laneway
+# after its tests pass against Barn, its release (the archive Barn
 # downloads, holding its manifest and built module, plus the manifest and
 # SHA256SUMS beside it) is published as the tag's GitHub release. Then the
 # Catalog workflow rebuilds the Catalog from every release, and signs and
@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  LANEWAY_REF: ${{ vars.LANEWAY_REF || 'main' }}
+  BARN_REF: ${{ vars.BARN_REF || 'main' }}
 
 jobs:
   release:
@@ -44,21 +44,21 @@ jobs:
           test -d "plugins/$plugin" || { echo "::error::$tag names no Plugin in plugins/"; exit 1; }
           echo "plugin=$plugin" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Build lane
-        id: lane
-        uses: ./.github/actions/lane
+      - name: Build barn
+        id: barn
+        uses: ./.github/actions/barn
         with:
-          ssh-key: ${{ secrets.LANEWAY_DEPLOY_KEY }}
-          token: ${{ secrets.LANEWAY_REPO_TOKEN }}
-          ref: ${{ env.LANEWAY_REF }}
-      - name: lane plugin test
+          ssh-key: ${{ secrets.BARN_DEPLOY_KEY }}
+          token: ${{ secrets.BARN_REPO_TOKEN }}
+          ref: ${{ env.BARN_REF }}
+      - name: barn plugin test
         env:
-          LANE: ${{ steps.lane.outputs.lane }}
+          BARN: ${{ steps.barn.outputs.barn }}
         run: go run ./cmd/plugins test "${{ steps.tag.outputs.plugin }}"
-      - name: e2e tests against the Laneway build
+      - name: e2e tests against the Barn build
         env:
-          LANE: ${{ steps.lane.outputs.lane }}
-          LANEWAY_SRC: ${{ steps.lane.outputs.src }}
+          BARN: ${{ steps.barn.outputs.barn }}
+          BARN_SRC: ${{ steps.barn.outputs.src }}
         run: go test -tags e2e -count=1 ./e2e
       - name: Pack the release
         run: go run ./cmd/plugins pack -tag "$GITHUB_REF_NAME" -out dist "${{ steps.tag.outputs.plugin }}"
@@ -67,10 +67,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # --latest=false: "latest" is kept for the Catalog's own release,
-          # which Laneway fetches from releases/latest/download/catalog.json.
+          # which Barn fetches from releases/latest/download/catalog.json.
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --latest=false \
             --title "${{ steps.tag.outputs.plugin }} ${{ steps.tag.outputs.version }}" \
-            --notes "Release archive, manifest and SHA256SUMS of the ${{ steps.tag.outputs.plugin }} Plugin ${{ steps.tag.outputs.version }}, tested against lanewayhq/laneway ${{ env.LANEWAY_REF }}. It reaches Laneway once the Catalog listing it is signed and published."
+            --notes "Release archive, manifest and SHA256SUMS of the ${{ steps.tag.outputs.plugin }} Plugin ${{ steps.tag.outputs.version }}, tested against getbarn/barn ${{ env.BARN_REF }}. It reaches Barn once the Catalog listing it is signed and published."
 
   catalog:
     needs: release

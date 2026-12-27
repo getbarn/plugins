@@ -11,10 +11,10 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/lanewayhq/plugins/sdk"
+	"github.com/getbarn/plugins/sdk"
 )
 
-// adapter is a database engine Laneway has for an Active Record adapter.
+// adapter is a database engine Barn has for an Active Record adapter.
 type adapter struct {
 	engine string
 	// file marks a database that is a file in each Worktree (SQLite),
@@ -22,7 +22,7 @@ type adapter struct {
 	file bool
 }
 
-// adapters maps the Active Record adapters Laneway has a database engine for
+// adapters maps the Active Record adapters Barn has a database engine for
 // to that engine.
 var adapters = map[string]adapter{
 	"sqlite3":    {"sqlite", true},
@@ -36,13 +36,13 @@ var adapters = map[string]adapter{
 // way Rails reads it: DATABASE_URL if the Project's env file sets it, else
 // the development section of config/database.yml. The app reaches it through
 // DATABASE_URL, which Rails prefers to database.yml, keeping the app's own
-// adapter as its scheme. It returns a warning for a database Laneway leaves
+// adapter as its scheme. It returns a warning for a database Barn leaves
 // alone.
 func database(l *sdk.Layer, p sdk.Project) []string {
 	db, from, err := developmentDatabase(p)
 	if err != nil {
 		return []string{fmt.Sprintf("can't read %s, so the Project's database is left alone: %v; "+
-			"set [database] in laneway.toml to give it one of Laneway's", from, err)}
+			"set [database] in barn.toml to give it one of Barn's", from, err)}
 	}
 	if db.adapter == "" {
 		return nil
@@ -50,9 +50,9 @@ func database(l *sdk.Layer, p sdk.Project) []string {
 	a, ok := adapters[db.adapter]
 	if !ok {
 		known := slices.Sorted(maps.Keys(adapters))
-		return []string{fmt.Sprintf("%s uses the %q adapter, which Laneway has no database for "+
+		return []string{fmt.Sprintf("%s uses the %q adapter, which Barn has no database for "+
 			"(it knows %s and %s), so the Project's database is left alone; "+
-			"set [database] in laneway.toml to use one of Laneway's", from, db.adapter,
+			"set [database] in barn.toml to use one of Barn's", from, db.adapter,
 			strings.Join(known[:len(known)-1], ", "), known[len(known)-1])}
 	}
 	if a.file {

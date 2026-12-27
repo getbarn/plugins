@@ -7,22 +7,22 @@ import (
 	"testing"
 )
 
-func TestServicesAreWhatTheProjectsConfigDeclaresWithLanewayLocalTomlWinning(t *testing.T) {
+func TestServicesAreWhatTheProjectsConfigDeclaresWithBarnLocalTomlWinning(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		files map[string]string
 		want  map[string]string
 	}{
 		{"no config", nil, map[string]string{}},
-		{"laneway.toml", map[string]string{"laneway.toml": "[services]\nrustfs = \"1\"\nredis = \"7\"\n"},
+		{"barn.toml", map[string]string{"barn.toml": "[services]\nrustfs = \"1\"\nredis = \"7\"\n"},
 			map[string]string{"rustfs": "1", "redis": "7"}},
-		{"laneway.local.toml adds and overrides", map[string]string{
-			"laneway.toml":       "[services]\nredis = \"7\"\n",
-			"laneway.local.toml": "[services]\nredis = \"8\"\nrustfs = \"1\"\n",
+		{"barn.local.toml adds and overrides", map[string]string{
+			"barn.toml":       "[services]\nredis = \"7\"\n",
+			"barn.local.toml": "[services]\nredis = \"8\"\nrustfs = \"1\"\n",
 		}, map[string]string{"rustfs": "1", "redis": "8"}},
-		{"invalid laneway.toml", map[string]string{
-			"laneway.toml":       "[services]\nredis = 7\n",
-			"laneway.local.toml": "[services]\nrustfs = \"1\"\n",
+		{"invalid barn.toml", map[string]string{
+			"barn.toml":       "[services]\nredis = 7\n",
+			"barn.local.toml": "[services]\nrustfs = \"1\"\n",
 		}, map[string]string{"rustfs": "1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
