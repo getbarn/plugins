@@ -1,11 +1,13 @@
 # Redis. It has no users: clients log in with the shared password alone.
-# appendonly keeps the data in the volume across restarts.
+# appendonly with appendfsync=no keeps data across clean restarts without
+# per-write fsync stalls, and host_network avoids rootlessport overhead.
 name = "redis"
 default_version = "7"
 image = "docker.io/library/redis"
 port = 6379
+host_network = true
 data_dir = "/data"
-command = ["redis-server", "--requirepass", "{password}", "--appendonly", "yes"]
+command = ["redis-server", "--bind", "{host}", "--port", "{port}", "--requirepass", "{password}", "--appendonly", "yes", "--appendfsync", "no"]
 
 [[ready]]
 kind = "redis-ping"

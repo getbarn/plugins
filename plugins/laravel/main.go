@@ -63,12 +63,11 @@ func recipe(p sdk.Project) (sdk.RecipeResult, error) {
 // copy of the main Worktree's, so it shares its key and keeps it.
 const keyGenerate = `grep -Eq "^APP_KEY=[\"']?[^\"'[:space:]#]" .env || php artisan key:generate`
 
-// setup are the setup steps: Composer packages, an app key if .env has none
-// (Composer's autoloader first: artisan needs it), Node packages with the
-// package manager whose lockfile the Project has, and the public/storage
-// link.
+// setup are the setup steps: Composer packages (and Node packages in parallel
+// when package.json exists), an app key if .env has none (Composer's
+// autoloader first: artisan needs it), and the public/storage link.
 func setup(p sdk.Project) []string {
-	steps := []string{"composer install", keyGenerate}
+	install := "composer install"
 	if p.Exists("package.json") {
 		manager := "npm"
 		for _, lock := range []struct{ file, manager string }{
@@ -79,9 +78,9 @@ func setup(p sdk.Project) []string {
 				break
 			}
 		}
-		steps = append(steps, manager+" install")
+		install = fmt.Sprintf(`composer install & c=$!; %s install & n=$!; s=0; wait "$c" || s=$?; wait "$n" || s=$?; exit "$s"`, manager)
 	}
-	return append(steps, "php artisan storage:link")
+	return []string{install, keyGenerate, "php artisan storage:link"}
 }
 
 // services adds Redis when the cache, queue or session use it, and Mailpit,

@@ -9,21 +9,26 @@ name = "postgres"
 default_version = "18"
 image = "docker.io/library/postgres"
 port = 5432
+host_network = true
 data_dir = "/var/lib/postgresql/data"
 user = "barn"
+# Local development settings: disable fsync/synchronous_commit/full_page_writes
+# for fast test-suite commits and migrations, and bind the loopback host/port
+# Barn assigns directly in --network=host mode (eliminating rootlessport).
+command = ["postgres", "-c", "listen_addresses={host}", "-p", "{port}", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
 
 [env]
 POSTGRES_USER = "{user}"
 POSTGRES_PASSWORD = "{password}"
+POSTGRES_HOST_AUTH_METHOD = "trust"
 PGDATA = "/var/lib/postgresql/data"
+PGPORT = "{port}"
 
-# pg_isready over TCP exits 0 once the server accepts connections, and not
-# while it answers "the database system is starting up". The image's first
-# start runs a temporary server on a Unix socket only, so TCP fails until
-# the real one listens.
+# Wire-level Postgres v3 startup check over TCP: rejects 57P03 ("the database
+# system is starting up") and temporary initdb Unix-socket-only phase without
+# spawning pg_isready via container exec.
 [[ready]]
-kind = "command"
-command = ["pg_isready", "--quiet", "--host=127.0.0.1", "--port=5432", "--username={user}", "--dbname=postgres"]
+kind = "postgres"
 
 # Every command is psql logged in over the container's Unix socket, which
 # the image trusts, in the maintenance database: one statement, printed one
