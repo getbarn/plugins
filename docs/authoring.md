@@ -76,7 +76,7 @@ Any language that compiles to a WASI command (`wasip1`) works: Go, TinyGo, Rust,
 | --- | --- |
 | `name` | The Plugin's name: lowercase letters, digits and `-`, starting with a letter. It names its directory, its `barn <name> <cmd>` commands and `barn generate <name>`. |
 | `version` | The Plugin's own version, such as `"1.2.0"`. Releases are tagged with it (see [releasing](releasing.md)). |
-| `api_version` | The Plugin API version it targets. Until Barn 1.0 only the current version, `1`, is accepted, and Barn says so clearly when it isn't. |
+| `api_version` | The Plugin API version it targets (`1` or `2`). Barn accepts `1` for standard Plugins and requires `2` for Engines using API 2 features (`host_network`, `{host}`/`{port}`/`{web_port}` placeholders, or `postgres`/`mysql` wire probes), and says so clearly when out of range. |
 | `module` | Its WASM module, relative to its directory. Defaults to `plugin.wasm`. Only a Plugin with calls to answer needs one. |
 | `recipes` | Recipes it adds: `{"name", "detect"}` each. |
 | `integrations` | Integrations it adds: `{"name", "detect"}` each. |

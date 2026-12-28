@@ -91,8 +91,10 @@ func setup(p sdk.Project) []string {
 
 // nodeDependsOnComposer reports whether installing Node packages may depend
 // on Composer packages or APP_KEY being ready first: e.g. package.json
-// referencing file:vendor/... (such as Ziggy) or declaring install lifecycle
-// hooks (preinstall, install, postinstall, prepare) that may invoke artisan.
+// referencing file:vendor/... (such as Ziggy), declaring npm workspaces
+// (whose sub-packages may define their own lifecycle hooks), or declaring
+// install lifecycle hooks (preinstall, install, postinstall, prepublish,
+// preprepare, prepare, postprepare, dependencies) that may invoke artisan.
 func nodeDependsOnComposer(p sdk.Project) bool {
 	data, err := p.ReadFile("package.json")
 	if err != nil {
@@ -104,8 +106,12 @@ func nodeDependsOnComposer(p sdk.Project) bool {
 		OptionalDependencies map[string]string `json:"optionalDependencies"`
 		PeerDependencies     map[string]string `json:"peerDependencies"`
 		Scripts              map[string]string `json:"scripts"`
+		Workspaces           json.RawMessage   `json:"workspaces"`
 	}
 	if err := json.Unmarshal(data, &pkg); err != nil {
+		return true
+	}
+	if ws := strings.TrimSpace(string(pkg.Workspaces)); ws != "" && ws != "null" && ws != "[]" && ws != "{}" {
 		return true
 	}
 	for _, deps := range []map[string]string{pkg.Dependencies, pkg.DevDependencies, pkg.OptionalDependencies, pkg.PeerDependencies} {
@@ -115,7 +121,11 @@ func nodeDependsOnComposer(p sdk.Project) bool {
 			}
 		}
 	}
-	for _, hook := range []string{"preinstall", "install", "postinstall", "prepare", "preprepare", "postprepare"} {
+	for _, hook := range []string{
+		"preinstall", "install", "postinstall",
+		"prepublish", "preprepare", "prepare", "postprepare",
+		"dependencies",
+	} {
 		if strings.TrimSpace(pkg.Scripts[hook]) != "" {
 			return true
 		}

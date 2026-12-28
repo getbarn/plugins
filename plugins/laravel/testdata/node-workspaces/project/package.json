@@ -1,0 +1,6 @@
+{
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "prepublish": "php artisan cache:clear"
+  }
+}

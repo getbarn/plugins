@@ -15,9 +15,18 @@ user = "barn"
 # Local development settings: synchronous_commit=off eliminates per-commit
 # fsync stalls for fast test-suite commits and migrations while keeping fsync,
 # WAL, and full_page_writes intact so the cluster stays crash-safe across
-# sudden power loss. Bind the host/port Barn assigns (directly in
+# sudden power loss. On existing volumes initialized before API 2 (where
+# initdb defaulted localhost TCP rules to trust), upgrade stock loopback trust
+# entries in pg_hba.conf to scram-sha-256 while preserving local Unix-socket
+# trust and any custom rules. Bind the host/port Barn assigns (directly in
 # --network=host mode, or 0.0.0.0:5432 under bridge fallback).
-command = ["postgres", "-c", "listen_addresses={host}", "-p", "{port}", "-c", "synchronous_commit=off"]
+command = ["sh", "-c", '''hba="$PGDATA/pg_hba.conf"
+if [ -f "$hba" ]; then
+  tmp=$(mktemp) || exit 1
+  sed -E 's/^(host[[:space:]]+all[[:space:]]+all[[:space:]]+(127\.0\.0\.1\/32|::1\/128)[[:space:]]+)trust([[:space:]]*(#.*)?)$/\1scram-sha-256\3/' "$hba" > "$tmp" && cat "$tmp" > "$hba"
+  rc=$?; rm -f "$tmp"; [ "$rc" -eq 0 ] || exit "$rc"
+fi
+exec docker-entrypoint.sh postgres -c listen_addresses={host} -p {port} -c synchronous_commit=off''']
 
 [env]
 POSTGRES_USER = "{user}"
