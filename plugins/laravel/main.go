@@ -90,12 +90,16 @@ func setup(p sdk.Project) []string {
 }
 
 // nodeDependsOnComposer reports whether installing Node packages may depend
-// on Composer packages or APP_KEY being ready first: e.g. package.json
-// referencing file:vendor/... (such as Ziggy), declaring npm workspaces
-// (whose sub-packages may define their own lifecycle hooks), or declaring
-// install lifecycle hooks (preinstall, install, postinstall, prepublish,
-// preprepare, prepare, postprepare, dependencies) that may invoke artisan.
+// on Composer packages or APP_KEY being ready first: e.g. pnpm workspaces
+// (pnpm-workspace.yaml), package.json referencing file:vendor/... (such as
+// Ziggy), declaring workspaces (whose sub-packages may define their own
+// lifecycle hooks), or declaring install lifecycle hooks (preinstall,
+// install, postinstall, prepublish, preprepare, prepare, postprepare,
+// dependencies, pnpm:devPreinstall) that may invoke artisan.
 func nodeDependsOnComposer(p sdk.Project) bool {
+	if p.Exists("pnpm-workspace.yaml") || p.Exists("pnpm-workspace.yml") {
+		return true
+	}
 	data, err := p.ReadFile("package.json")
 	if err != nil {
 		return true
@@ -105,8 +109,14 @@ func nodeDependsOnComposer(p sdk.Project) bool {
 		DevDependencies      map[string]string `json:"devDependencies"`
 		OptionalDependencies map[string]string `json:"optionalDependencies"`
 		PeerDependencies     map[string]string `json:"peerDependencies"`
-		Scripts              map[string]string `json:"scripts"`
-		Workspaces           json.RawMessage   `json:"workspaces"`
+		Overrides            map[string]any    `json:"overrides"`
+		Resolutions          map[string]string `json:"resolutions"`
+		Pnpm                 struct {
+			Overrides           map[string]string `json:"overrides"`
+			PatchedDependencies map[string]string `json:"patchedDependencies"`
+		} `json:"pnpm"`
+		Scripts    map[string]string `json:"scripts"`
+		Workspaces json.RawMessage   `json:"workspaces"`
 	}
 	if err := json.Unmarshal(data, &pkg); err != nil {
 		return true
@@ -114,17 +124,25 @@ func nodeDependsOnComposer(p sdk.Project) bool {
 	if ws := strings.TrimSpace(string(pkg.Workspaces)); ws != "" && ws != "null" && ws != "[]" && ws != "{}" {
 		return true
 	}
-	for _, deps := range []map[string]string{pkg.Dependencies, pkg.DevDependencies, pkg.OptionalDependencies, pkg.PeerDependencies} {
+	for _, deps := range []map[string]string{
+		pkg.Dependencies, pkg.DevDependencies, pkg.OptionalDependencies, pkg.PeerDependencies,
+		pkg.Resolutions, pkg.Pnpm.Overrides, pkg.Pnpm.PatchedDependencies,
+	} {
 		for _, spec := range deps {
 			if strings.Contains(spec, "vendor/") || strings.HasSuffix(spec, "vendor") {
 				return true
 			}
 		}
 	}
+	for _, v := range pkg.Overrides {
+		if spec, ok := v.(string); ok && (strings.Contains(spec, "vendor/") || strings.HasSuffix(spec, "vendor")) {
+			return true
+		}
+	}
 	for _, hook := range []string{
 		"preinstall", "install", "postinstall",
 		"prepublish", "preprepare", "prepare", "postprepare",
-		"dependencies",
+		"dependencies", "pnpm:devPreinstall",
 	} {
 		if strings.TrimSpace(pkg.Scripts[hook]) != "" {
 			return true

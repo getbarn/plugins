@@ -15,23 +15,50 @@ user = "barn"
 # Local development settings: synchronous_commit=off eliminates per-commit
 # fsync stalls for fast test-suite commits and migrations while keeping fsync,
 # WAL, and full_page_writes intact so the cluster stays crash-safe across
-# sudden power loss. On existing volumes initialized before API 2 (where
-# initdb defaulted localhost TCP rules to trust), upgrade stock loopback trust
-# entries in pg_hba.conf to scram-sha-256 while preserving local Unix-socket
-# trust and any custom rules. Bind the host/port Barn assigns (directly in
-# --network=host mode, or 0.0.0.0:5432 under bridge fallback).
-command = ["sh", "-c", '''hba="$PGDATA/pg_hba.conf"
-if [ -f "$hba" ]; then
-  tmp=$(mktemp) || exit 1
-  sed -E 's/^(host[[:space:]]+all[[:space:]]+all[[:space:]]+(127\.0\.0\.1\/32|::1\/128)[[:space:]]+)trust([[:space:]]*(#.*)?)$/\1scram-sha-256\3/' "$hba" > "$tmp" && cat "$tmp" > "$hba"
-  rc=$?; rm -f "$tmp"; [ "$rc" -eq 0 ] || exit "$rc"
+# sudden power loss. Choose scram-sha-256 on Postgres 14+ and md5 on Postgres
+# <= 13 (matching each major version's default password verifier, and avoiding
+# SCRAM failures on legacy volumes or Postgres 9.6). On existing volumes
+# initialized before API 2 (where initdb defaulted localhost TCP rules to
+# trust), atomically upgrade stock loopback trust entries (both all and
+# replication, IPv4 and IPv6) in pg_hba.conf without touching already-migrated
+# files, preserving Unix-socket local trust and custom rules. Bind the
+# host/port Barn assigns (directly in --network=host mode, or 0.0.0.0:5432
+# under bridge fallback).
+command = ["sh", "-c", '''pgver=""
+if [ -f "$PGDATA/PG_VERSION" ]; then
+  pgver=$(sed 's/\..*//;s/[^0-9]//g' "$PGDATA/PG_VERSION" 2>/dev/null)
+fi
+if [ -z "$pgver" ]; then
+  pgver=$(postgres --version 2>/dev/null | sed -n 's/.*) \([0-9][0-9]*\).*/\1/p')
+fi
+method=md5
+if [ -n "$pgver" ] && [ "$pgver" -ge 14 ] 2>/dev/null; then
+  method=scram-sha-256
+fi
+if [ -z "${POSTGRES_INITDB_ARGS:-}" ]; then
+  export POSTGRES_INITDB_ARGS="--auth-host=$method --auth-local=trust"
+fi
+hba="$PGDATA/pg_hba.conf"
+if [ -f "$hba" ] && grep -Eq '^[[:space:]]*host[[:space:]]+(all|replication)[[:space:]]+all[[:space:]]+(127\.0\.0\.1/32|::1/128)[[:space:]]+trust([[:space:]]*(#.*)?)$' "$hba"; then
+  tmp="$PGDATA/pg_hba.conf.barn.$$"
+  rm -f "$tmp"
+  if cp -p "$hba" "$tmp" && \
+     sed -E 's/^([[:space:]]*host[[:space:]]+(all|replication)[[:space:]]+all[[:space:]]+(127\.0\.0\.1\/32|::1\/128)[[:space:]]+)trust([[:space:]]*(#.*)?)$/\1'"$method"'\4/' "$hba" > "$tmp"; then
+    if ! cmp -s "$hba" "$tmp"; then
+      mv -f "$tmp" "$hba" || { rm -f "$tmp"; exit 1; }
+    else
+      rm -f "$tmp"
+    fi
+  else
+    rm -f "$tmp"
+    exit 1
+  fi
 fi
 exec docker-entrypoint.sh postgres -c listen_addresses={host} -p {port} -c synchronous_commit=off''']
 
 [env]
 POSTGRES_USER = "{user}"
 POSTGRES_PASSWORD = "{password}"
-POSTGRES_INITDB_ARGS = "--auth-host=scram-sha-256 --auth-local=trust"
 PGDATA = "/var/lib/postgresql/data"
 PGPORT = "{port}"
 
