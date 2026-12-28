@@ -16,9 +16,10 @@ data_dir = "/var/lib/mysql"
 user = "barn"
 # The image's entrypoint runs a command that isn't mariadbd as is; this one
 # writes the script, then runs the entrypoint with mariadbd tuned for local
-# development (no reverse DNS lookup, no per-commit fsync, direct loopback
-# binding under --network=host).
-command = ["sh", "-c", '''printf '%s\n' "GRANT ALL PRIVILEGES ON *.* TO '{user}'@'%' WITH GRANT OPTION;" > /docker-entrypoint-initdb.d/barn.sql && exec docker-entrypoint.sh mariadbd --bind-address={host} --port={port} --skip-name-resolve --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0''']
+# development (no reverse DNS lookup, deferred per-commit fsync while keeping
+# InnoDB doublewrite intact for crash safety, binding the host/port Barn
+# assigns under --network=host or bridge fallback).
+command = ["sh", "-c", '''printf '%s\n' "GRANT ALL PRIVILEGES ON *.* TO '{user}'@'%' WITH GRANT OPTION;" > /docker-entrypoint-initdb.d/barn.sql && exec docker-entrypoint.sh mariadbd --bind-address={host} --port={port} --skip-name-resolve --innodb-flush-log-at-trx-commit=2''']
 
 # MARIADB_AUTO_UPGRADE: when the image is a newer minor or major release
 # than the one that last ran on the data directory (a floating tag such as

@@ -1,7 +1,7 @@
 {
   "name": "mailpit",
   "version": "1.2.0",
-  "api_version": 1,
+  "api_version": 2,
   "engines": ["mailpit.toml"],
   "dashboard": {
     "links": [{"scope": "service", "label": "Inbox", "url": "https://mail.{dashboard_domain}/"}]

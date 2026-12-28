@@ -156,8 +156,12 @@ Readiness probes are tried in order until each passes. Their `kind` is one of:
 | `redis-ping` | the Engine answers a Redis `PING` |
 | `http` | `GET path` (default `/`) on `port` answers `status` (default 200) |
 | `command` | `command`, run in the container, exits 0 |
+| `postgres` | the Engine answers a PostgreSQL v3 startup message with authentication/ready (not SQLSTATE `57P03` "starting up") — requires `api_version: 2` |
+| `mysql` | the Engine sends a MySQL/MariaDB protocol v10 initial handshake greeting — requires `api_version: 2` |
 
-`[database]` makes the Engine able to hold a Project's database: `max_name`, and `exists`, `create`, `clone`, `drop` and `list`, each a command run in the container without a shell (use `["sh", "-c", ...]` for more). Placeholders: `{user}`, `{password}` and `{version}` in what configures the container; `{db}`, `{from}` and `{to}` in the database commands; `{{` and `}}` for literal braces. A command fails by exiting non-zero and saying why on stderr.
+Engines targeting `api_version: 2` may also set `host_network = true` to run containers with `--network=host` on supported Linux engines (eliminating rootless port-forwarder overhead, with automatic bridge-mode fallback on Docker Desktop and older Rootless Docker). When `host_network = true`, `env`, `command` and `command` readiness probes may additionally use `{host}`, `{port}` and `{web_port}` placeholders for the bind address and ports Barn assigns (under bridge fallback Barn expands `{host}` to `0.0.0.0` and `{port}`/`{web_port}` to the manifest's standard ports). Barn discloses `host_network = true` in plugin installation and update permission previews.
+
+`[database]` makes the Engine able to hold a Project's database: `max_name`, and `exists`, `create`, `clone`, `drop` and `list`, each a command run in the container without a shell (use `["sh", "-c", ...]` for more). Placeholders: `{user}`, `{password}` and `{version}` in what configures the container (plus `{host}`, `{port}` and `{web_port}` when `host_network = true`); `{db}`, `{from}` and `{to}` in the database commands; `{{` and `}}` for literal braces. A command fails by exiting non-zero and saying why on stderr.
 
 Engine names must be unique across the Plugins a developer has. A Dashboard link scoped to `service` shows on each Service of the Plugin's Engines, such as Mailpit's Inbox at `https://mail.{dashboard_domain}/`.
 

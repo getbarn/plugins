@@ -12,9 +12,11 @@ data_dir = "/var/lib/mysql"
 user = "barn"
 # The image's entrypoint runs a command that isn't mysqld as is; this one
 # writes the script, then runs the entrypoint with mysqld tuned for local
-# development (no reverse DNS lookup, no binlog, no per-commit fsync, no X
-# plugin port collision under --network=host).
-command = ["sh", "-c", '''printf '%s\n' "GRANT ALL PRIVILEGES ON *.* TO '{user}'@'%' WITH GRANT OPTION;" > /docker-entrypoint-initdb.d/barn.sql && exec docker-entrypoint.sh mysqld --bind-address={host} --port={port} --mysqlx=0 --skip-name-resolve --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0''']
+# development (no reverse DNS lookup, deferred log/binlog flushing while
+# keeping InnoDB doublewrite and binary logging intact for crash safety, and
+# --loose-mysqlx=0 so MySQL 8+ avoids X-plugin port collisions under
+# --network=host while MySQL 5.7 ignores the option).
+command = ["sh", "-c", '''printf '%s\n' "GRANT ALL PRIVILEGES ON *.* TO '{user}'@'%' WITH GRANT OPTION;" > /docker-entrypoint-initdb.d/barn.sql && exec docker-entrypoint.sh mysqld --bind-address={host} --port={port} --loose-mysqlx=0 --skip-name-resolve --innodb-flush-log-at-trx-commit=2 --sync-binlog=0''']
 
 [env]
 MYSQL_ROOT_PASSWORD = "{password}"

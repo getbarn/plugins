@@ -7,6 +7,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"path"
@@ -63,24 +64,63 @@ func recipe(p sdk.Project) (sdk.RecipeResult, error) {
 // copy of the main Worktree's, so it shares its key and keeps it.
 const keyGenerate = `grep -Eq "^APP_KEY=[\"']?[^\"'[:space:]#]" .env || php artisan key:generate`
 
-// setup are the setup steps: Composer packages (and Node packages in parallel
-// when package.json exists), an app key if .env has none (Composer's
-// autoloader first: artisan needs it), and the public/storage link.
+// setup are the setup steps: Composer packages, an app key if .env has none
+// (Composer's autoloader first: artisan needs it), Node packages with the
+// package manager whose lockfile the Project has, and the public/storage
+// link. When package.json has no vendor/ dependencies or install lifecycle
+// hooks, Composer and Node packages install in parallel to cut setup time.
 func setup(p sdk.Project) []string {
-	install := "composer install"
-	if p.Exists("package.json") {
-		manager := "npm"
-		for _, lock := range []struct{ file, manager string }{
-			{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lock", "bun"}, {"bun.lockb", "bun"}, {"package-lock.json", "npm"},
-		} {
-			if p.Exists(lock.file) {
-				manager = lock.manager
-				break
+	if !p.Exists("package.json") {
+		return []string{"composer install", keyGenerate, "php artisan storage:link"}
+	}
+	manager := "npm"
+	for _, lock := range []struct{ file, manager string }{
+		{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lock", "bun"}, {"bun.lockb", "bun"}, {"package-lock.json", "npm"},
+	} {
+		if p.Exists(lock.file) {
+			manager = lock.manager
+			break
+		}
+	}
+	if nodeDependsOnComposer(p) {
+		return []string{"composer install", keyGenerate, manager + " install", "php artisan storage:link"}
+	}
+	install := fmt.Sprintf(`composer install & c=$!; %s install & n=$!; s=0; wait "$c" || s=$?; wait "$n" || s=$?; exit "$s"`, manager)
+	return []string{install, keyGenerate, "php artisan storage:link"}
+}
+
+// nodeDependsOnComposer reports whether installing Node packages may depend
+// on Composer packages or APP_KEY being ready first: e.g. package.json
+// referencing file:vendor/... (such as Ziggy) or declaring install lifecycle
+// hooks (preinstall, install, postinstall, prepare) that may invoke artisan.
+func nodeDependsOnComposer(p sdk.Project) bool {
+	data, err := p.ReadFile("package.json")
+	if err != nil {
+		return true
+	}
+	var pkg struct {
+		Dependencies         map[string]string `json:"dependencies"`
+		DevDependencies      map[string]string `json:"devDependencies"`
+		OptionalDependencies map[string]string `json:"optionalDependencies"`
+		PeerDependencies     map[string]string `json:"peerDependencies"`
+		Scripts              map[string]string `json:"scripts"`
+	}
+	if err := json.Unmarshal(data, &pkg); err != nil {
+		return true
+	}
+	for _, deps := range []map[string]string{pkg.Dependencies, pkg.DevDependencies, pkg.OptionalDependencies, pkg.PeerDependencies} {
+		for _, spec := range deps {
+			if strings.Contains(spec, "vendor/") || strings.HasSuffix(spec, "vendor") {
+				return true
 			}
 		}
-		install = fmt.Sprintf(`composer install & c=$!; %s install & n=$!; s=0; wait "$c" || s=$?; wait "$n" || s=$?; exit "$s"`, manager)
 	}
-	return []string{install, keyGenerate, "php artisan storage:link"}
+	for _, hook := range []string{"preinstall", "install", "postinstall", "prepare", "preprepare", "postprepare"} {
+		if strings.TrimSpace(pkg.Scripts[hook]) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // services adds Redis when the cache, queue or session use it, and Mailpit,

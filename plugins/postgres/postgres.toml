@@ -12,15 +12,17 @@ port = 5432
 host_network = true
 data_dir = "/var/lib/postgresql/data"
 user = "barn"
-# Local development settings: disable fsync/synchronous_commit/full_page_writes
-# for fast test-suite commits and migrations, and bind the loopback host/port
-# Barn assigns directly in --network=host mode (eliminating rootlessport).
-command = ["postgres", "-c", "listen_addresses={host}", "-p", "{port}", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+# Local development settings: synchronous_commit=off eliminates per-commit
+# fsync stalls for fast test-suite commits and migrations while keeping fsync,
+# WAL, and full_page_writes intact so the cluster stays crash-safe across
+# sudden power loss. Bind the host/port Barn assigns (directly in
+# --network=host mode, or 0.0.0.0:5432 under bridge fallback).
+command = ["postgres", "-c", "listen_addresses={host}", "-p", "{port}", "-c", "synchronous_commit=off"]
 
 [env]
 POSTGRES_USER = "{user}"
 POSTGRES_PASSWORD = "{password}"
-POSTGRES_HOST_AUTH_METHOD = "trust"
+POSTGRES_INITDB_ARGS = "--auth-host=scram-sha-256 --auth-local=trust"
 PGDATA = "/var/lib/postgresql/data"
 PGPORT = "{port}"
 
