@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "some-package": "1.2.3"
+  },
+  "overrides": {
+    "some-package": {
+      "ziggy-js": "file:vendor/tightenco/ziggy"
+    }
+  }
+}

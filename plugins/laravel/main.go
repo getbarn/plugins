@@ -112,7 +112,7 @@ func nodeDependsOnComposer(p sdk.Project) bool {
 		Overrides            map[string]any    `json:"overrides"`
 		Resolutions          map[string]string `json:"resolutions"`
 		Pnpm                 struct {
-			Overrides           map[string]string `json:"overrides"`
+			Overrides           any               `json:"overrides"`
 			PatchedDependencies map[string]string `json:"patchedDependencies"`
 		} `json:"pnpm"`
 		Scripts    map[string]string `json:"scripts"`
@@ -126,7 +126,7 @@ func nodeDependsOnComposer(p sdk.Project) bool {
 	}
 	for _, deps := range []map[string]string{
 		pkg.Dependencies, pkg.DevDependencies, pkg.OptionalDependencies, pkg.PeerDependencies,
-		pkg.Resolutions, pkg.Pnpm.Overrides, pkg.Pnpm.PatchedDependencies,
+		pkg.Resolutions, pkg.Pnpm.PatchedDependencies,
 	} {
 		for _, spec := range deps {
 			if strings.Contains(spec, "vendor/") || strings.HasSuffix(spec, "vendor") {
@@ -134,10 +134,8 @@ func nodeDependsOnComposer(p sdk.Project) bool {
 			}
 		}
 	}
-	for _, v := range pkg.Overrides {
-		if spec, ok := v.(string); ok && (strings.Contains(spec, "vendor/") || strings.HasSuffix(spec, "vendor")) {
-			return true
-		}
+	if anyVendorRef(pkg.Overrides) || anyVendorRef(pkg.Pnpm.Overrides) {
+		return true
 	}
 	for _, hook := range []string{
 		"preinstall", "install", "postinstall",
@@ -146,6 +144,29 @@ func nodeDependsOnComposer(p sdk.Project) bool {
 	} {
 		if strings.TrimSpace(pkg.Scripts[hook]) != "" {
 			return true
+		}
+	}
+	return false
+}
+
+// anyVendorRef recursively inspects JSON override structures (including nested
+// npm package overrides such as {"pkg": {"ziggy-js": "file:vendor/..."}}) for
+// references to Composer's vendor directory.
+func anyVendorRef(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return strings.Contains(x, "vendor/") || strings.HasSuffix(x, "vendor")
+	case map[string]any:
+		for _, child := range x {
+			if anyVendorRef(child) {
+				return true
+			}
+		}
+	case []any:
+		for _, child := range x {
+			if anyVendorRef(child) {
+				return true
+			}
 		}
 	}
 	return false
