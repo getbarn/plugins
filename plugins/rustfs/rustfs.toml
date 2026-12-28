@@ -13,6 +13,7 @@ name = "rustfs"
 default_version = "1"
 port = 9000
 web_port = 9001
+host_network = true
 data_dir = "/data"
 user = "barn"
 
@@ -26,6 +27,8 @@ image = "docker.io/rustfs/rustfs@sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983
 [env]
 RUSTFS_ACCESS_KEY = "{user}"
 RUSTFS_SECRET_KEY = "{password}"
+RUSTFS_ADDRESS = "{host}:{port}"
+RUSTFS_CONSOLE_ADDRESS = "{host}:{web_port}"
 # Logs go to stdout, where the container engine keeps them, rather than to
 # /logs in the container (the image's default).
 RUSTFS_OBS_LOG_DIRECTORY = ""
@@ -65,13 +68,13 @@ exists = ["sh", "-c", '''
 set -eu
 b=$1
 sig() { curl -sS --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" "$@"; }
-code=$(sig -o /dev/null -w '%{{http_code}}' -I "http://127.0.0.1:9000/$b")
+code=$(sig -o /dev/null -w '%{{http_code}}' -I "http://$RUSTFS_ADDRESS/$b")
 case $code in
 200) ;;
 404) exit 0 ;;
 *) echo "HEAD /$b answered HTTP $code" >&2; exit 1 ;;
 esac
-tags=$(sig -w '%{{http_code}}' "http://127.0.0.1:9000/$b?tagging")
+tags=$(sig -w '%{{http_code}}' "http://$RUSTFS_ADDRESS/$b?tagging")
 case $tags in
 *'<Key>barn-clone</Key>'*) exit 0 ;;
 *200 | *404) echo "$b" ;;
@@ -84,8 +87,8 @@ create = ["sh", "-c", '''
 set -eu
 b=$1
 s3() { curl -sS --fail-with-body -o /dev/stderr --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" "$@"; }
-s3 -X DELETE -H 'x-rustfs-force-delete: true' "http://127.0.0.1:9000/$b" 2>/dev/null || :
-s3 -X PUT "http://127.0.0.1:9000/$b"
+s3 -X DELETE -H 'x-rustfs-force-delete: true' "http://$RUSTFS_ADDRESS/$b" 2>/dev/null || :
+s3 -X PUT "http://$RUSTFS_ADDRESS/$b"
 ''', "sh", "{bucket}"]
 # x-rustfs-force-delete removes the Bucket with its objects, policy, CORS and
 # tags in one request on the server (rc deletes object by object). 404, a
@@ -93,7 +96,7 @@ s3 -X PUT "http://127.0.0.1:9000/$b"
 drop = ["sh", "-c", '''
 set -eu
 b=$1
-out=$(curl -sS -w '%{{http_code}}' -X DELETE -H 'x-rustfs-force-delete: true' --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" "http://127.0.0.1:9000/$b")
+out=$(curl -sS -w '%{{http_code}}' -X DELETE -H 'x-rustfs-force-delete: true' --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" "http://$RUSTFS_ADDRESS/$b")
 case $out in
 204 | *404) ;;
 *) echo "DELETE /$b: $out" >&2; exit 1 ;;
@@ -102,7 +105,7 @@ esac
 # ListBuckets' names, one per line, unfinished copies included.
 list = ["sh", "-c", '''
 set -eu
-xml=$(curl -sS --fail-with-body --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" http://127.0.0.1:9000/) || { echo "$xml" >&2; exit 1; }
+xml=$(curl -sS --fail-with-body --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" http://$RUSTFS_ADDRESS/) || { echo "$xml" >&2; exit 1; }
 printf '%s' "$xml" | grep -o '<Name>[^<]*</Name>' | sed 's/<[^>]*>//g' || :
 ''']
 # Copies every object of {from} into a new Bucket {to} with rc's cp, which
@@ -135,18 +138,18 @@ if [ ! -x "$rc" ]; then
   mv -f "$tmp/rc" "$rc"
   for old in "${rc%/*}"/rc-*; do [ "$old" = "$rc" ] || rm -f "$old"; done
 fi
-export RC_HOST_local="http://$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY@127.0.0.1:9000"
+export RC_HOST_local="http://$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY@$RUSTFS_ADDRESS"
 from=$1 to=$2
 s3() { curl -sS --fail-with-body -o /dev/stderr --aws-sigv4 aws:amz:us-east-1:s3 --user "$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY" "$@"; }
-drop() { s3 -X DELETE -H 'x-rustfs-force-delete: true' "http://127.0.0.1:9000/$1"; }
+drop() { s3 -X DELETE -H 'x-rustfs-force-delete: true' "http://$RUSTFS_ADDRESS/$1"; }
 drop "$to" 2>/dev/null || :
-s3 -X PUT "http://127.0.0.1:9000/$to"
-s3 -X PUT --data-binary '<Tagging><TagSet><Tag><Key>barn-clone</Key><Value>incomplete</Value></Tag></TagSet></Tagging>' "http://127.0.0.1:9000/$to?tagging"
+s3 -X PUT "http://$RUSTFS_ADDRESS/$to"
+s3 -X PUT --data-binary '<Tagging><TagSet><Tag><Key>barn-clone</Key><Value>incomplete</Value></Tag></TagSet></Tagging>' "http://$RUSTFS_ADDRESS/$to?tagging"
 if ! "$rc" --quiet --no-progress cp --recursive --concurrency 16 "local/$from/" "local/$to/"; then
   drop "$to" || :
   exit 1
 fi
-s3 -X DELETE "http://127.0.0.1:9000/$to?tagging"
+s3 -X DELETE "http://$RUSTFS_ADDRESS/$to?tagging"
 ''', "sh", "{from}", "{to}"]
 # Prints the total bytes of {bucket}'s objects, from a full listing by rc.
 size = ["sh", "-c", '''
@@ -174,7 +177,7 @@ if [ ! -x "$rc" ]; then
   mv -f "$tmp/rc" "$rc"
   for old in "${rc%/*}"/rc-*; do [ "$old" = "$rc" ] || rm -f "$old"; done
 fi
-export RC_HOST_local="http://$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY@127.0.0.1:9000"
+export RC_HOST_local="http://$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY@$RUSTFS_ADDRESS"
 b=$1
 out=$("$rc" --json --no-progress bucket list --recursive --summarize "local/$b/") || exit 1
 printf '%s\n' "$out" | sed -n 's/^ *"total_size_bytes": \([0-9]*\),\{0,1\}$/\1/p'
@@ -189,16 +192,16 @@ s3() { curl -sS --fail-with-body -o /dev/stderr --aws-sigv4 aws:amz:us-east-1:s3
 case $public in
 true)
   printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::%s/*"]}]}' "$b" |
-    s3 -X PUT --data-binary @- "http://127.0.0.1:9000/$b?policy" ;;
-false) s3 -X DELETE "http://127.0.0.1:9000/$b?policy" ;;
+    s3 -X PUT --data-binary @- "http://$RUSTFS_ADDRESS/$b?policy" ;;
+false) s3 -X DELETE "http://$RUSTFS_ADDRESS/$b?policy" ;;
 *) echo "public must be true or false, not $public" >&2; exit 2 ;;
 esac
 allowed=
 for o in $origins; do allowed="$allowed<AllowedOrigin>$o</AllowedOrigin>"; done
 if [ -z "$allowed" ]; then
-  s3 -X DELETE "http://127.0.0.1:9000/$b?cors"
+  s3 -X DELETE "http://$RUSTFS_ADDRESS/$b?cors"
   exit 0
 fi
 printf '<CORSConfiguration><CORSRule>%s<AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedMethod>PUT</AllowedMethod><AllowedMethod>POST</AllowedMethod><AllowedMethod>DELETE</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>' "$allowed" |
-  s3 -X PUT -H 'Content-Type: application/xml' --data-binary @- "http://127.0.0.1:9000/$b?cors"
+  s3 -X PUT -H 'Content-Type: application/xml' --data-binary @- "http://$RUSTFS_ADDRESS/$b?cors"
 ''', "sh", "{bucket}", "{public}", "{origins}"]

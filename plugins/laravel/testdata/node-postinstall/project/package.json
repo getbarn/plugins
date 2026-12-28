@@ -1,0 +1,5 @@
+{
+  "scripts": {
+    "postinstall": "php artisan vendor:publish --tag=assets"
+  }
+}

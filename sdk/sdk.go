@@ -32,9 +32,14 @@ import (
 	"path/filepath"
 )
 
-// APIVersion is the Plugin API version this SDK speaks. A Plugin's manifest
-// declares the same number as its api_version.
-const APIVersion = 1
+// MinAPIVersion and APIVersion are the Plugin API versions this SDK speaks
+// (inclusive). A Plugin's manifest declares the version it targets as its
+// api_version (1 for standard WASM/Engine Plugins; 2 when using API 2 Engine
+// features such as host_network or wire-level postgres/mysql probes).
+const (
+	MinAPIVersion = 1
+	APIVersion    = 2
+)
 
 // Calls a Plugin answers, the "call" of a Request.
 const (
@@ -269,8 +274,8 @@ func Serve(p Plugin, r io.Reader, w io.Writer) error {
 }
 
 func handle(p Plugin, req Request) (Response, error) {
-	if req.APIVersion != APIVersion {
-		return Response{}, fmt.Errorf("this Plugin speaks Plugin API version %d, but Barn sent version %d", APIVersion, req.APIVersion)
+	if req.APIVersion < MinAPIVersion || req.APIVersion > APIVersion {
+		return Response{}, fmt.Errorf("this Plugin speaks Plugin API versions %d–%d, but Barn sent version %d", MinAPIVersion, APIVersion, req.APIVersion)
 	}
 	project := Project{Dir: req.Dir, HostDir: req.HostDir, MainDir: req.MainDir}
 	switch req.Call {

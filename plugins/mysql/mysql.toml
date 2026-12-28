@@ -7,25 +7,29 @@ name = "mysql"
 default_version = "8.4"
 image = "docker.io/library/mysql"
 port = 3306
+host_network = true
 data_dir = "/var/lib/mysql"
 user = "barn"
 # The image's entrypoint runs a command that isn't mysqld as is; this one
-# writes the script, then runs the entrypoint with mysqld.
-command = ["sh", "-c", '''printf '%s\n' "GRANT ALL PRIVILEGES ON *.* TO '{user}'@'%' WITH GRANT OPTION;" > /docker-entrypoint-initdb.d/barn.sql && exec docker-entrypoint.sh mysqld''']
+# writes the script, then runs the entrypoint with mysqld tuned for local
+# development (no reverse DNS lookup, deferred log/binlog flushing while
+# keeping InnoDB doublewrite and binary logging intact for crash safety, and
+# --loose-mysqlx=0 so MySQL 8+ avoids X-plugin port collisions under
+# --network=host while MySQL 5.7 ignores the option).
+command = ["sh", "-c", '''printf '%s\n' "GRANT ALL PRIVILEGES ON *.* TO '{user}'@'%' WITH GRANT OPTION;" > /docker-entrypoint-initdb.d/barn.sql && exec docker-entrypoint.sh mysqld --bind-address={host} --port={port} --loose-mysqlx=0 --skip-name-resolve --innodb-flush-log-at-trx-commit=2 --sync-binlog=0''']
 
 [env]
 MYSQL_ROOT_PASSWORD = "{password}"
 MYSQL_USER = "{user}"
 MYSQL_PASSWORD = "{password}"
 
-# mysqladmin ping exits 0 once mysqld answers, even refusing the login.
-# First over TCP: the image's first start initialises the data directory
-# with networking off, so TCP fails until the real server listens. Then
-# over the Unix socket, which every command below connects through: on a
+# First over TCP via wire handshake greeting: the image's first start
+# initialises the data directory with networking off, so TCP fails until the
+# real server listens (avoids repeated container exec probes during boot).
+# Then over the Unix socket, which every command below connects through: on a
 # slow start the real server can answer over TCP before its socket exists.
 [[ready]]
-kind = "command"
-command = ["mysqladmin", "ping", "--silent", "--protocol=tcp", "--host=127.0.0.1", "--port=3306"]
+kind = "mysql"
 
 [[ready]]
 kind = "command"

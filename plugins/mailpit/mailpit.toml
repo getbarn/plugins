@@ -7,12 +7,16 @@ default_version = "v1"
 image = "docker.io/axllent/mailpit"
 port = 1025
 web_port = 8025
+host_network = true
 data_dir = "/data"
 
 [env]
 MP_DATABASE = "/data/mailpit.db"
+MP_SMTP_BIND_ADDR = "{host}:{port}"
+MP_UI_BIND_ADDR = "{host}:{web_port}"
 MP_SMTP_AUTH_ACCEPT_ANY = "true"
 MP_SMTP_AUTH_ALLOW_INSECURE = "true"
+MP_SMTP_DISABLE_RDNS = "true"
 
 # SMTP's greeting once it is ready...
 [[ready]]

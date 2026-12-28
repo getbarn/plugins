@@ -30,9 +30,8 @@
         },
         "worktree": {
           "on_create": [
-            "composer install",
+            "composer install \u0026 c=$!; yarn install \u0026 n=$!; s=0; wait \"$c\" || s=$?; wait \"$n\" || s=$?; exit \"$s\"",
             "grep -Eq \"^APP_KEY=[\\\"']?[^\\\"'[:space:]#]\" .env || php artisan key:generate",
-            "yarn install",
             "php artisan storage:link"
           ]
         },

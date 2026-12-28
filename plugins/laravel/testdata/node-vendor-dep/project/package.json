@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "ziggy-js": "file:vendor/tightenco/ziggy"
+  }
+}

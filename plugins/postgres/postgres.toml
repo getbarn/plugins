@@ -9,21 +9,64 @@ name = "postgres"
 default_version = "18"
 image = "docker.io/library/postgres"
 port = 5432
+host_network = true
 data_dir = "/var/lib/postgresql/data"
 user = "barn"
+# Local development settings: synchronous_commit=off eliminates per-commit
+# fsync stalls for fast test-suite commits and migrations while keeping fsync,
+# WAL, and full_page_writes intact so the cluster stays crash-safe across
+# sudden power loss. Choose scram-sha-256 on Postgres 14+ and md5 on Postgres
+# <= 13 (matching each major version's default password verifier, and avoiding
+# SCRAM failures on legacy volumes or Postgres 9.6). On existing volumes
+# initialized before API 2 (where initdb defaulted localhost TCP rules to
+# trust), atomically upgrade stock loopback trust entries (both all and
+# replication, IPv4 and IPv6) in pg_hba.conf without touching already-migrated
+# files, preserving Unix-socket local trust and custom rules. Bind the
+# host/port Barn assigns (directly in --network=host mode, or 0.0.0.0:5432
+# under bridge fallback).
+command = ["sh", "-c", '''pgver=""
+if [ -f "$PGDATA/PG_VERSION" ]; then
+  pgver=$(sed 's/\..*//;s/[^0-9]//g' "$PGDATA/PG_VERSION" 2>/dev/null)
+fi
+if [ -z "$pgver" ]; then
+  pgver=$(postgres --version 2>/dev/null | sed -n 's/.*) \([0-9][0-9]*\).*/\1/p')
+fi
+method=md5
+if [ -n "$pgver" ] && [ "$pgver" -ge 14 ] 2>/dev/null; then
+  method=scram-sha-256
+fi
+if [ -z "${POSTGRES_INITDB_ARGS:-}" ]; then
+  export POSTGRES_INITDB_ARGS="--auth-host=$method --auth-local=trust"
+fi
+hba="$PGDATA/pg_hba.conf"
+if [ -f "$hba" ] && grep -Eq '^[[:space:]]*host[[:space:]]+(all|replication)[[:space:]]+all[[:space:]]+(127\.0\.0\.1/32|::1/128)[[:space:]]+trust([[:space:]]*(#.*)?)$' "$hba"; then
+  tmp="$PGDATA/pg_hba.conf.barn.$$"
+  rm -f "$tmp"
+  if cp -p "$hba" "$tmp" && \
+     sed -E 's/^([[:space:]]*host[[:space:]]+(all|replication)[[:space:]]+all[[:space:]]+(127\.0\.0\.1\/32|::1\/128)[[:space:]]+)trust([[:space:]]*(#.*)?)$/\1'"$method"'\4/' "$hba" > "$tmp"; then
+    if ! cmp -s "$hba" "$tmp"; then
+      mv -f "$tmp" "$hba" || { rm -f "$tmp"; exit 1; }
+    else
+      rm -f "$tmp"
+    fi
+  else
+    rm -f "$tmp"
+    exit 1
+  fi
+fi
+exec docker-entrypoint.sh postgres -c listen_addresses={host} -p {port} -c synchronous_commit=off''']
 
 [env]
 POSTGRES_USER = "{user}"
 POSTGRES_PASSWORD = "{password}"
 PGDATA = "/var/lib/postgresql/data"
+PGPORT = "{port}"
 
-# pg_isready over TCP exits 0 once the server accepts connections, and not
-# while it answers "the database system is starting up". The image's first
-# start runs a temporary server on a Unix socket only, so TCP fails until
-# the real one listens.
+# Wire-level Postgres v3 startup check over TCP: rejects 57P03 ("the database
+# system is starting up") and temporary initdb Unix-socket-only phase without
+# spawning pg_isready via container exec.
 [[ready]]
-kind = "command"
-command = ["pg_isready", "--quiet", "--host=127.0.0.1", "--port=5432", "--username={user}", "--dbname=postgres"]
+kind = "postgres"
 
 # Every command is psql logged in over the container's Unix socket, which
 # the image trusts, in the maintenance database: one statement, printed one
